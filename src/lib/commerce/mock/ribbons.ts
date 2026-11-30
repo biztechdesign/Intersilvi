@@ -19,6 +19,7 @@ export const ribbonColours: RibbonColour[] = [
   { id: "pink", name: "Pink", hex: "#e597b5", material: "satin" },
   { id: "orange", name: "Orange", hex: "#e2702a", material: "grosgrain" },
   { id: "black", name: "Black", hex: "#1b1b1d", material: "grosgrain" },
+  { id: "grey", name: "Grey", hex: "#8d9097", material: "satin" },
 ];
 
 const byId = new Map(ribbonColours.map((c) => [c.id, c]));

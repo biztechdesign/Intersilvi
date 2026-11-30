@@ -2,23 +2,67 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ButtonLink, Price, WishlistButton, cx } from "@/design-system";
+import { Button, ButtonLink, Price, WishlistButton, cx } from "@/design-system";
 import { RosetteArt } from "@/components/art/RosetteArt";
 import { ribbonHex } from "@/lib/commerce/mock/ribbons";
-import type { ListingProduct } from "@/lib/listing/types";
+import { cartAdapter } from "@/lib/cart/adapter";
+import type { CartLine } from "@/lib/cart/types";
+import type { ListingProduct, ProductDesign, ProductOption } from "@/lib/listing/types";
 
 const MAX_THUMBS = 4;
+/** What a listing card can choose for the customer: the design, through its swatches. */
+const PROVIDED: ProductOption[] = ["design"];
+
+/** The cart line for a product with the card's chosen design. Used only when the configuration is complete. */
+function toCartLine(p: ListingProduct, d: ProductDesign): CartLine {
+  return {
+    id: `listing-${p.id}-${d.id}`,
+    quantity: 1,
+    unitPrice: p.price,
+    product: {
+      articleNumber: p.id.toUpperCase(),
+      name: p.name,
+      kind: "rosette",
+      href: p.href,
+      specs: [`Ø ${p.diameterCm} cm`, `Length ${p.lengthCm} cm`],
+      variant: d.name,
+      art: d.art,
+      acceptsLogo: true,
+      logoColourCompatible: true,
+      minQuantity: 1,
+      maxQuantity: 999,
+    },
+  };
+}
 
 /**
- * Stock product card for listings. The picture is the selected design; the small swatches preview the other designs
- * of the SAME product (they change the picture only, never the price or what is bought). The whole card opens the
- * product page, where design and centre disc are chosen: stock rosettes are never added to the cart from here
- * unless the data marks a product as quick-add eligible.
+ * Stock/custom product card for listings. The picture is the selected design; the swatches preview the other designs of
+ * the SAME product (picture only, never price). The primary action is chosen from the product's data:
+ *   custom             -> "Design now": opens the model page (the designer is a separate step from there).
+ *   stock, complete    -> "Add to cart": adds the line through the cart adapter (prototype store, nothing is sent anywhere).
+ *   stock, incomplete  -> "Add to cart": opens the product page with the chosen design, to finish the missing options.
+ * An incomplete configuration is never added. The wishlist heart is secondary and independent of the card link.
  */
-export function ListingCard({ product }: { product: ListingProduct }) {
+export function ListingCard({ product, onAdded }: { product: ListingProduct; onAdded?: (p: ListingProduct, d: ProductDesign) => void }) {
   const [active, setActive] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const design = product.designs[active] ?? product.designs[0];
   const extra = product.designs.length - MAX_THUMBS;
+  const complete = product.kind === "stock" && product.requiredOptions.every((o) => PROVIDED.includes(o));
+  /* Carry the chosen design to the product page so the choice is not lost. */
+  const detailHref = design && product.kind === "stock" ? `${product.href}?design=${design.id}` : product.href;
+
+  async function add() {
+    if (!design || busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await cartAdapter.addLine(toCartLine(product, design));
+    setBusy(false);
+    if (r.ok) onAdded?.(product, design);
+    else setError(r.message);
+  }
+
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-md border border-line bg-surface transition-[box-shadow,border-color] duration-base ease-standard hover:border-line-strong hover:shadow-md has-[a:focus-visible]:outline has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus">
       <div className="relative aspect-square bg-surface-sunken">
@@ -31,17 +75,17 @@ export function ListingCard({ product }: { product: ListingProduct }) {
           <WishlistButton productName={product.name} />
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className="text-card-title text-fg">
-          <Link href={product.href} className="no-underline after:absolute after:inset-0 after:z-[1] focus-visible:outline-none">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
+        <h3 className="text-[0.9375rem] font-semibold leading-snug tracking-normal text-fg sm:text-base">
+          <Link href={detailHref} className="no-underline after:absolute after:inset-0 after:z-[1] focus-visible:outline-none">
             {product.name}
           </Link>
         </h3>
-        <p className="ds-numeric text-body-sm text-fg-muted">
+        <p className="ds-numeric mt-1 text-[0.8125rem] leading-snug text-fg-secondary">
           Ø {product.diameterCm} cm · Length {product.lengthCm} cm
         </p>
         {product.designs.length > 1 ? (
-          <div className="relative z-[2] mt-1 flex flex-wrap items-center gap-1.5" role="group" aria-label={`Designs for ${product.name}`}>
+          <div className="relative z-[2] mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`Designs for ${product.name}`}>
             {product.designs.slice(0, MAX_THUMBS).map((d, i) => (
               <button
                 key={d.id}
@@ -50,21 +94,36 @@ export function ListingCard({ product }: { product: ListingProduct }) {
                 aria-pressed={i === active}
                 onClick={() => setActive(i)}
                 className={cx(
-                  "grid h-7 w-7 place-items-center rounded-full transition-shadow sm:h-8 sm:w-8 duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                  "relative grid h-6 w-6 place-items-center rounded-full transition-shadow duration-fast after:absolute after:-inset-1 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
                   i === active ? "shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-selected))]" : "shadow-[inset_0_0_0_1px_rgb(11_29_64/0.15)]",
                 )}
                 style={{ background: `linear-gradient(135deg, ${ribbonHex(d.art.rings[0]!)} 50%, ${ribbonHex(d.art.rings[1]!)} 50%)` }}
               />
             ))}
-            {extra > 0 ? <span className="ds-numeric text-body-sm text-fg-muted">+{extra}</span> : null}
+            {extra > 0 ? <span className="ds-numeric text-caption text-fg-secondary">+{extra}</span> : null}
           </div>
         ) : null}
         <div className="mt-auto pt-3">
-          <Price price={product.price} from={false} />
-          <p className="text-caption text-fg-muted">Excl. VAT</p>
-          <ButtonLink href={product.href} variant="outline" size="md" block className="relative z-[2] mt-3">
-            {product.requiresOptions ? "Choose options" : "View product"}
-          </ButtonLink>
+          <Price price={product.price} from={false} className="[&>span]:!text-[1.0625rem] [&>span]:!font-bold [&>span]:!leading-tight" />
+          <p className="mt-0.5 text-caption text-fg-secondary">Excl. VAT</p>
+          {product.kind === "custom" ? (
+            <ButtonLink href={product.href} variant="outline" size="md" block className="relative z-[2] mt-4 !px-3 !text-[0.8125rem] !font-semibold sm:!px-4 sm:!text-sm">
+              Design now
+            </ButtonLink>
+          ) : complete ? (
+            <Button variant="outline" size="md" block className="relative z-[2] mt-4 !px-3 !text-[0.8125rem] !font-semibold sm:!px-4 sm:!text-sm" loading={busy} onClick={add} aria-label={`Add ${product.name}, ${design?.name ?? ""}, to cart`}>
+              Add to cart
+            </Button>
+          ) : (
+            <ButtonLink href={detailHref} variant="outline" size="md" block className="relative z-[2] mt-4 !px-3 !text-[0.8125rem] !font-semibold sm:!px-4 sm:!text-sm">
+              Add to cart
+            </ButtonLink>
+          )}
+          {error ? (
+            <p role="alert" className="mt-2 text-body-sm text-status-error">
+              {error}
+            </p>
+          ) : null}
         </div>
       </div>
     </article>

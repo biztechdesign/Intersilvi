@@ -134,8 +134,10 @@ function ChoiceLabel({ id, label, description, disabled }: { id?: string; label:
 export function Checkbox({ label, description, className, ...props }: ChoiceProps) {
   return (
     <div className={cx("relative flex items-start gap-3", className)}>
-      <input type="checkbox" className={cx(choiceBox, "rounded-sm")} {...props} />
-      <Icon name="check" size={14} className="pointer-events-none absolute left-[3px] top-[5px] text-fg-inverse opacity-0 peer-checked:opacity-100" />
+      <span className="relative mt-0.5 flex-none">
+        <input type="checkbox" className={cx(choiceBox, "!mt-0 block rounded-sm")} {...props} />
+        <Icon name="check" size={14} className="pointer-events-none absolute left-[3px] top-[3px] text-fg-inverse opacity-0 peer-checked:opacity-100" />
+      </span>
       <ChoiceLabel id={props.id} label={label} description={description} disabled={props.disabled} />
     </div>
   );

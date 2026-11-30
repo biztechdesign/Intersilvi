@@ -82,7 +82,7 @@ export const footerCopy = {
     {
       heading: "Customer service",
       links: [
-        { label: "Contact us", href: "#help" },
+        { label: "Contact us", href: "/contact-us" },
         { label: "Delivery information", href: "/delivery-information" },
         { label: "Payment methods", href: "/payment-methods" },
         { label: "Frequently asked questions", href: "/faq" },

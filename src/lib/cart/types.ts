@@ -50,6 +50,22 @@ export interface CartLineProduct {
   maxQuantity: number;
 }
 
+/**
+ * The choices made on a stock product page, stored with the line so the backend can rebuild the order.
+ * The line id is derived from it, so the same configuration is merged into one line and any difference makes a separate line.
+ * The logo/motif and its print colour are NOT part of this: they are chosen in the cart (CartLine.logo).
+ */
+export interface StockLineConfiguration {
+  productId: string;
+  variantId: string;
+  variantName: string;
+  /** Omitted for products that have no centre disc choice. */
+  centreColourId?: string;
+  centreColourName?: string;
+  /** Article number that was added (the variant's own when it has one). */
+  sku: string;
+}
+
 export interface CartLine {
   id: string;
   product: CartLineProduct;
@@ -57,7 +73,10 @@ export interface CartLine {
   /** Unit price excluding VAT. */
   unitPrice: Money;
   logo?: AppliedLogo;
+  /** Present on lines added from a stock product page. */
+  configuration?: StockLineConfiguration;
 }
+
 
 export interface Cart {
   lines: CartLine[];

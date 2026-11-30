@@ -57,25 +57,6 @@ export const motifs: Motif[] = [
   ...make("other", "Other", ["favorite", "star", "crown", "workspace_premium"]),
 ];
 
-export interface SavedLogo {
-  id: string;
-  name: string;
-  glyph: string;
-  /** The print colour last used with this logo. */
-  colour: PrintColourId;
-  addedAt: string;
-}
-
-/** PROTOTYPE saved logos. Real ones belong to the signed-in customer account. */
-export const savedLogos: SavedLogo[] = [
-  { id: "l1", name: "Freyja of Sweden", glyph: "emoji_nature", colour: "gold", addedAt: "2026-11-02" },
-  { id: "l2", name: "Trollhättans Sportryttare", glyph: "sports_score", colour: "gold", addedAt: "2026-10-21" },
-  { id: "l3", name: "Norrbottens Kennelklubb", glyph: "pets", colour: "black", addedAt: "2026-10-08" },
-  { id: "l4", name: "Oskarshamns BK", glyph: "sound_detection_dog_barking", colour: "gold", addedAt: "2026-09-30" },
-  { id: "l5", name: "Stall Lindgården", glyph: "workspace_premium", colour: "black", addedAt: "2026-09-12" },
-  { id: "l6", name: "Kennel Björktorp", glyph: "pets", colour: "black", addedAt: "2026-08-19" },
-];
-
 /** Upload rules. PROTOTYPE values for client-side feedback only: confirm the real limits with production. */
 export const uploadRules = {
   accept: ".png,.jpg,.jpeg,.svg,.pdf",

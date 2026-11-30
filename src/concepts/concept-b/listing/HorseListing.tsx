@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button, Dialog, Icon, Pagination, Select, Skeleton, StateMessage, cx } from "@/design-system";
+import { Button, Dialog, Icon, Pagination, Select, Skeleton, StateMessage, useToast } from "@/design-system";
 import { listingRepository, type Catalogue } from "@/lib/listing/repository";
 import { PAGE_SIZE, applyFilters, facetsOf, hasActiveFilters, paginate, parseQuery, sortProducts, sortOptions, toParams } from "@/lib/listing/query";
 import type { ListingQuery } from "@/lib/listing/types";
-import { Flag } from "../components/BrandMark";
-import { FilterFields, flagOf } from "./FilterFields";
+import { FilterFields } from "./FilterFields";
 import { ListingCard } from "./ListingCard";
 
 /**
@@ -18,6 +17,7 @@ import { ListingCard } from "./ListingCard";
  */
 export function HorseListing() {
   const router = useRouter();
+  const toast = useToast();
   const pathname = usePathname();
   const search = useSearchParams();
   const q = useMemo(() => parseQuery(new URLSearchParams(search.toString())), [search]);
@@ -31,13 +31,25 @@ export function HorseListing() {
   }, []);
   useEffect(load, [load]);
 
+  /* The newest query. Changes build on it (not on the last rendered query), so quick successive clicks all survive
+     even before the address has caught up. Address changes from elsewhere (back button) re-sync it after a moment. */
+  const latest = useRef(q);
+  const sent = useRef({ qs: "", at: 0 });
+  useEffect(() => {
+    const qs = toParams(q).toString();
+    if (qs === sent.current.qs || Date.now() - sent.current.at > 1500) latest.current = q;
+  }, [q]);
+
   const update = useCallback(
-    (patch: Partial<ListingQuery>) => {
-      const next = { ...q, ...patch, page: patch.page ?? 1 };
+    (patch: Partial<ListingQuery> | ((cur: ListingQuery) => Partial<ListingQuery>)) => {
+      const p = typeof patch === "function" ? patch(latest.current) : patch;
+      const next = { ...latest.current, ...p, page: p.page ?? 1 };
+      latest.current = next;
       const qs = toParams(next).toString();
+      sent.current = { qs, at: Date.now() };
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [q, router, pathname],
+    [router, pathname],
   );
 
   const facets = useMemo(() => (data ? facetsOf(data.products) : null), [data]);
@@ -63,13 +75,17 @@ export function HorseListing() {
   const chips: { key: string; label: string; remove: () => void }[] = [
     ...(q.country ? [{ key: "country", label: countryName(q.country), remove: () => update({ country: undefined }) }] : []),
     ...q.categories.map((c) => ({ key: `cat-${c}`, label: catLabel(c), remove: () => update({ categories: q.categories.filter((x) => x !== c) }) })),
-    ...q.diameters.map((d) => ({ key: `dia-${d}`, label: `Ø ${d} cm`, remove: () => update({ diameters: q.diameters.filter((x) => x !== d) }) })),
-    ...q.lengths.map((l) => ({ key: `len-${l}`, label: `Length ${l} cm`, remove: () => update({ lengths: q.lengths.filter((x) => x !== l) }) })),
+    ...(q.diameterMin !== undefined || q.diameterMax !== undefined
+      ? [{ key: "dia", label: `Ø ${q.diameterMin ?? facets.diameter.min}–${q.diameterMax ?? facets.diameter.max} cm`, remove: () => update({ diameterMin: undefined, diameterMax: undefined }) }]
+      : []),
+    ...(q.lengthMin !== undefined || q.lengthMax !== undefined
+      ? [{ key: "len", label: `Length ${q.lengthMin ?? facets.length.min}–${q.lengthMax ?? facets.length.max} cm`, remove: () => update({ lengthMin: undefined, lengthMax: undefined }) }]
+      : []),
     ...(q.priceMin !== undefined || q.priceMax !== undefined
       ? [{ key: "price", label: `SEK ${q.priceMin ?? facets.price.min}–${q.priceMax ?? facets.price.max}`, remove: () => update({ priceMin: undefined, priceMax: undefined }) }]
       : []),
   ];
-  const clearAll = () => update({ country: undefined, categories: [], diameters: [], lengths: [], priceMin: undefined, priceMax: undefined });
+  const clearAll = () => update({ country: undefined, categories: [], diameterMin: undefined, diameterMax: undefined, lengthMin: undefined, lengthMax: undefined, priceMin: undefined, priceMax: undefined });
   const hrefFor = (page: number) => {
     const qs = toParams({ ...q, page }).toString();
     return qs ? `${pathname}?${qs}` : pathname;
@@ -79,34 +95,7 @@ export function HorseListing() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-      {/* Country collections: the same `country` value as the sidebar group. */}
-      <div className="lg:col-span-2">
-        <h2 className="mb-3 text-h6">Country collections</h2>
-        <div role="group" aria-label="Country collections" className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={!q.country}
-            onClick={() => update({ country: undefined })}
-            className={cx("min-h-11 rounded-full px-4 text-body-sm font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", !q.country ? "bg-action-primary text-fg-inverse" : "bg-surface-soft text-fg hover:bg-action-secondary-hover")}
-          >
-            All
-          </button>
-          {data.countries.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={q.country === c.id}
-              aria-label={`${c.name} collection`}
-              onClick={() => update({ country: q.country === c.id ? undefined : c.id })}
-              className={cx("inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body-sm font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", q.country === c.id ? "bg-action-primary text-fg-inverse" : "bg-surface-soft text-fg hover:bg-action-secondary-hover")}
-            >
-              <Flag id={flagOf(c.id)} />
-              {c.code}
-            </button>
-          ))}
-        </div>
-      </div>
-
+      {toast.node}
       <aside aria-label="Filters" className="hidden lg:block">
         <div className="flex items-center justify-between pb-4">
           <h2 className="text-h5">Filters</h2>
@@ -124,7 +113,7 @@ export function HorseListing() {
           <p role="status" aria-live="polite" className="ds-numeric text-body-sm text-fg-secondary">
             {filtered.length} {filtered.length === 1 ? "product" : "products"}
           </p>
-          <div className="flex items-end gap-3">
+          <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
             <div className="lg:hidden">
               <Dialog
                 variant="drawer"
@@ -150,11 +139,11 @@ export function HorseListing() {
                 {fields("drawer")}
               </Dialog>
             </div>
-            <div className="grid gap-1">
+            <div className="grid min-w-[13rem] flex-1 gap-1 sm:flex-none">
               <label htmlFor="listing-sort" className="sr-only">
                 Sort by
               </label>
-              <Select id="listing-sort" value={q.sort} onChange={(e) => update({ sort: e.target.value as ListingQuery["sort"] })} className="min-w-[12rem]">
+              <Select id="listing-sort" value={q.sort} onChange={(e) => update({ sort: e.target.value as ListingQuery["sort"] })} className="w-full sm:min-w-[12rem]">
                 {sortOptions.map((s) => (
                   <option key={s.id} value={s.id}>
                     Sort: {s.label}
@@ -205,7 +194,7 @@ export function HorseListing() {
             <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
               {view.items.map((p) => (
                 <li key={p.id}>
-                  <ListingCard product={p} />
+                  <ListingCard product={p} onAdded={(prod, d) => toast.show({ title: "Added to cart", body: `${prod.name}, ${d.name}. Prototype cart: kept in this browser tab only.` })} />
                 </li>
               ))}
             </ul>

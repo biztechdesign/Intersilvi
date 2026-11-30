@@ -11,6 +11,7 @@ import { MobileMenu } from "./MobileMenu";
 import { PrimaryNav } from "./PrimaryNav";
 import { QuickOrder } from "./QuickOrder";
 import { LocaleSwitcher } from "./LocaleSwitcher";
+import { CartBadge } from "./CartBadge";
 import { SearchForm } from "./SearchForm";
 
 interface SiteHeaderProps {
@@ -123,18 +124,10 @@ export function SiteHeader({ markets, nav, utility, base, cartCount = 0, custome
               <Link href={`${base}/cart`} className={actionClass}>
                 <span className="relative inline-grid">
                   <Icon name="bag" size={22} />
-                  <span
-                    aria-hidden="true"
-                    className="ds-numeric absolute -right-2.5 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-action-accent px-1 text-xs font-bold leading-none text-fg-on-accent ring-2 ring-surface"
-                  >
-                    {cartCount > 99 ? "99+" : cartCount}
-                  </span>
+                  <CartBadge base={cartCount} />
                 </span>
                 <span className="hidden lg:ml-2 lg:inline">Cart</span>
-                <span className="sr-only">
-                  <span className="lg:hidden">Cart, </span>
-                  {cartCount} {cartCount === 1 ? "item" : "items"}
-                </span>
+                <span className="sr-only lg:hidden">Cart</span>
               </Link>
             </li>
           </ul>

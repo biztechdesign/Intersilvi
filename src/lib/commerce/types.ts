@@ -98,7 +98,8 @@ export type RibbonColourId =
   | "silver"
   | "light-blue"
   | "orange"
-  | "bordeaux";
+  | "bordeaux"
+  | "grey";
 
 export type RibbonMaterial = "satin" | "grosgrain" | "metallic" | "patterned";
 

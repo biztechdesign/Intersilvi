@@ -60,6 +60,19 @@ export const media = {
     origin: "client",
     sourceUrl: "Supplied by the client for Concept B (2026-11-18)",
   },
+  ribbonSample: {
+    src: "/images/concept-b/ribbons/gold.jpg",
+    alt: "A gold satin ribbon",
+    origin: "client",
+    sourceUrl: "Supplied by the client for Concept B (2026-11-18)",
+  },
+  /* From the live About page (intersilvi.com/about-us): a studio photograph of an Inter Silvi rosette, transparent PNG 403x1200. */
+  aboutRosette: {
+    src: "https://designer.intersilvi.com/media/about-us.png",
+    alt: "A blue and yellow three-tier rosette with long blue and yellow tails",
+    origin: "client",
+    sourceUrl: "https://intersilvi.com/about-us",
+  },
   /* From intersilvi.com */
   heroHorseRosette: {
     src: "/images/concept-b/hero-horse-rosette.webp",

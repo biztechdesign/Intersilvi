@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cx } from "../utils";
 import { ButtonLink } from "./Button";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 /**
  * Customization presentation components.
@@ -15,10 +15,53 @@ import { Icon } from "./Icon";
 export interface Step {
   id: string;
   label: string;
+  /** Vertical only: a second line (the choice made, or what the step asks for). */
+  detail?: ReactNode;
+  /** Vertical only: an action under a completed step, e.g. a "Change" button. */
+  action?: ReactNode;
 }
 
-/** Ordered steps with current/complete states. Numbers carry the sequence; aria-current marks the active step. */
-export function StepIndicator({ steps, current, label = "Customization steps" }: { steps: Step[]; current: number; label?: string }) {
+const marker = (state: "done" | "current" | "todo") =>
+  cx(
+    "ds-numeric relative z-[1] grid h-8 w-8 flex-none place-items-center rounded-full text-label",
+    state === "done" && "bg-selected text-fg-inverse",
+    state === "current" && "bg-action-accent text-fg-on-accent",
+    state === "todo" && "bg-surface text-fg-muted ring-1 ring-inset ring-line-input",
+  );
+
+/**
+ * Ordered steps with current/complete states. Numbers carry the sequence; aria-current marks the active step.
+ * `horizontal` (default) is the compact row for the customizer; `vertical` is the sidebar list for long forms, with a
+ * connector line, a detail line and an optional action per step.
+ */
+export function StepIndicator({ steps, current, label = "Customization steps", orientation = "horizontal" }: { steps: Step[]; current: number; label?: string; orientation?: "horizontal" | "vertical" }) {
+  if (orientation === "vertical")
+    return (
+      <nav aria-label={label}>
+        <ol className="grid">
+          {steps.map((s, i) => {
+            const state = i < current ? "done" : i === current ? "current" : "todo";
+            const last = i === steps.length - 1;
+            return (
+              <li key={s.id} aria-current={state === "current" ? "step" : undefined} className={cx("relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3", !last && "pb-6")}>
+                {!last ? <span aria-hidden="true" className={cx("absolute bottom-0 left-4 top-8 w-px -translate-x-1/2", i < current ? "bg-selected" : "bg-line-strong")} /> : null}
+                <span className={marker(state)}>
+                  {state === "done" ? <Icon name="check" size={16} /> : i + 1}
+                </span>
+                <span className="min-w-0 pt-1">
+                  <span className={cx("block text-body-sm", state === "todo" ? "font-semibold text-fg-muted" : "font-bold text-fg")}>
+                    {state === "done" ? <span className="sr-only">Completed: </span> : null}
+                    {s.label}
+                  </span>
+                  {s.detail ? <span className={cx("block text-caption", state === "todo" ? "text-fg-muted" : "text-fg-secondary")}>{s.detail}</span> : null}
+                  {s.action ? <span className="block">{s.action}</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+    );
   return (
     <nav aria-label={label}>
       <ol className="flex flex-wrap gap-x-2 gap-y-3">
@@ -26,14 +69,7 @@ export function StepIndicator({ steps, current, label = "Customization steps" }:
           const state = i < current ? "done" : i === current ? "current" : "todo";
           return (
             <li key={s.id} aria-current={state === "current" ? "step" : undefined} className="flex items-center gap-2">
-              <span
-                className={cx(
-                  "ds-numeric grid h-8 w-8 flex-none place-items-center rounded-full text-label",
-                  state === "done" && "bg-selected text-fg-inverse",
-                  state === "current" && "bg-action-accent text-fg-on-accent",
-                  state === "todo" && "bg-surface text-fg-muted ring-1 ring-inset ring-line-input",
-                )}
-              >
+              <span className={marker(state)}>
                 {state === "done" ? <Icon name="check" size={16} /> : i + 1}
                 {state === "done" ? <span className="sr-only">Completed: </span> : null}
               </span>
@@ -124,8 +160,28 @@ export interface OptionCard {
   disabled?: boolean;
 }
 
-/** Radio cards for discrete choices with details (trophy size, base material). */
-export function OptionCardGroup({ name, legend, options, defaultValue, columns = 3 }: { name: string; legend: string; options: OptionCard[]; defaultValue?: string; columns?: 2 | 3 | 4 }) {
+/**
+ * Radio cards for discrete choices with details (trophy size, base material, customer type).
+ * Uncontrolled with `defaultValue`; controlled when `value` and `onChange` are passed.
+ */
+export function OptionCardGroup({
+  name,
+  legend,
+  options,
+  defaultValue,
+  value,
+  onChange,
+  columns = 3,
+}: {
+  name: string;
+  legend: string;
+  options: OptionCard[];
+  defaultValue?: string;
+  value?: string;
+  onChange?: (id: string) => void;
+  columns?: 2 | 3 | 4;
+}) {
+  const controlled = value !== undefined;
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
       <legend className="mb-3 p-0 text-label text-fg">{legend}</legend>
@@ -140,8 +196,16 @@ export function OptionCardGroup({ name, legend, options, defaultValue, columns =
               o.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-fg-secondary",
             )}
           >
-            <input type="radio" name={name} value={o.id} defaultChecked={o.id === defaultValue} disabled={o.disabled} className="peer sr-only" />
-            <span className="flex items-baseline justify-between gap-3">
+            <input
+              type="radio"
+              name={name}
+              value={o.id}
+              {...(controlled ? { checked: o.id === value, onChange: () => onChange?.(o.id) } : { defaultChecked: o.id === defaultValue })}
+              disabled={o.disabled}
+              className="peer sr-only"
+            />
+            {/* Right padding keeps the title clear of the selected check in the corner. */}
+            <span className="flex items-baseline justify-between gap-3 pr-4">
               <span className="text-h6">{o.title}</span>
               {o.priceText ? <span className="ds-numeric text-body-sm font-semibold text-fg-secondary">{o.priceText}</span> : null}
             </span>
@@ -177,11 +241,41 @@ export function SegmentedControl({ name, legend, options, defaultValue }: { name
 
 /* ---------- Configuration summary ---------- */
 
-/** Read-back of chosen options before adding to cart, with an edit link per line. */
-export function ConfigurationSummary({ title = "Your configuration", items, footer }: { title?: string; items: { label: string; value: ReactNode; editHref?: string }[]; footer?: ReactNode }) {
+/**
+ * Read-back of chosen options before adding to cart (or before creating an account), with an edit link per line or
+ * one `onEdit` action for the whole section. `icon` and `titleAs` let a review page fit its own heading outline.
+ */
+export function ConfigurationSummary({
+  title = "Your configuration",
+  items,
+  footer,
+  onEdit,
+  icon,
+  titleAs: Title = "h3",
+}: {
+  title?: string;
+  items: { label: string; value: ReactNode; editHref?: string }[];
+  footer?: ReactNode;
+  onEdit?: () => void;
+  icon?: IconName;
+  titleAs?: "h2" | "h3";
+}) {
   return (
     <section aria-label={title} className="rounded-lg border border-line bg-surface p-card">
-      <h3 className="text-h5">{title}</h3>
+      <div className="flex items-center gap-3">
+        {icon ? (
+          <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-surface-soft text-fg">
+            <Icon name={icon} size={20} />
+          </span>
+        ) : null}
+        <Title className="min-w-0 flex-1 text-h5">{title}</Title>
+        {onEdit ? (
+          <button type="button" onClick={onEdit} className="-my-2 inline-flex min-h-11 items-center gap-1 rounded-sm px-1 text-body-sm font-semibold text-fg-link underline decoration-line-strong underline-offset-[0.2em] hover:decoration-fg-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+            <Icon name="pen" size={16} />
+            Edit<span className="sr-only"> {title.toLowerCase()}</span>
+          </button>
+        ) : null}
+      </div>
       <dl className="mt-4 divide-y divide-line border-y border-line">
         {items.map((it) => (
           <div key={it.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-baseline gap-3 py-3 text-body-sm">

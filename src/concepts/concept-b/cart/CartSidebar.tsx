@@ -47,12 +47,19 @@ function ShippingEstimate() {
  * Discount code. PROTOTYPE: only the sample code PROTOTYPE10 is accepted, by the mock adapter. Real validation and the
  * discount amount must come from the commerce backend.
  */
-function DiscountCode({ discount, onApplied, onRemoved }: { discount: DiscountState | null; onApplied: (d: DiscountState) => void; onRemoved: () => void }) {
+const FormWrapper = ({ onSubmit, className, children }: { onSubmit: (e: FormEvent) => void; className?: string; children: React.ReactNode }) => (
+  <form onSubmit={onSubmit} noValidate className={className}>
+    {children}
+  </form>
+);
+const NestedWrapper = ({ className, children }: { onSubmit?: unknown; className?: string; children: React.ReactNode }) => <div className={className}>{children}</div>;
+
+export function DiscountCode({ discount, onApplied, onRemoved, nested }: { discount: DiscountState | null; onApplied: (d: DiscountState) => void; onRemoved: () => void; /** True inside another form (checkout): a div, because forms cannot nest. Enter still applies the code. */ nested?: boolean }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit(e?: FormEvent) {
+    e?.preventDefault();
     if (!code.trim()) return setError("Enter a discount code.");
     setBusy(true);
     setError(undefined);
@@ -63,6 +70,7 @@ function DiscountCode({ discount, onApplied, onRemoved }: { discount: DiscountSt
       setCode("");
     } else setError(r.message);
   }
+  const Wrapper = (nested ? NestedWrapper : FormWrapper) as React.ElementType;
   if (discount)
     return (
       <div className="grid gap-3">
@@ -75,14 +83,28 @@ function DiscountCode({ discount, onApplied, onRemoved }: { discount: DiscountSt
       </div>
     );
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3">
+    <Wrapper onSubmit={submit} className="grid gap-3">
       <Field id="discount-code" label="Discount code" error={error}>
-        <TextInput id="discount-code" autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={describedBy("discount-code", { error })} />
+        <TextInput
+          id="discount-code"
+          autoComplete="off"
+          autoCapitalize="characters"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => {
+            if (nested && e.key === "Enter") {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy("discount-code", { error })}
+        />
       </Field>
-      <Button type="submit" variant="outline" size="md" loading={busy}>
+      <Button type={nested ? "button" : "submit"} onClick={nested ? () => submit() : undefined} variant="outline" size="md" loading={busy}>
         Apply discount
       </Button>
-    </form>
+    </Wrapper>
   );
 }
 

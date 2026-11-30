@@ -1,5 +1,6 @@
 import type { Cart, CartLine, DiscountState } from "./types";
 import { mockCart } from "./mock";
+import { readAdded, readSnapshot, writeAdded, writeSnapshot } from "./prototypeStore";
 
 /**
  * Cart adapter: the only thing the cart UI talks to.
@@ -13,6 +14,8 @@ export type Result<T = void> = { ok: true; value: T } | { ok: false; message: st
 
 export interface CartAdapter {
   getCart(): Promise<Cart>;
+  /** Adds a fully configured line (or one more of an identical line). Never call it with an incomplete configuration. */
+  addLine(line: CartLine): Promise<Result>;
   setQuantity(lineId: string, quantity: number): Promise<Result>;
   removeLine(lineId: string): Promise<Result>;
   clear(): Promise<Result>;
@@ -31,7 +34,29 @@ let failOnce = true;
 export const cartAdapter: CartAdapter = {
   async getCart() {
     await wait(600);
-    return structuredClone(mockCart);
+    const snap = readSnapshot();
+    if (snap) return structuredClone(snap.cart);
+    const cart = structuredClone(mockCart);
+    cart.lines.push(...readAdded());
+    return cart;
+  },
+  async addLine(line) {
+    await wait(450);
+    const snap = readSnapshot();
+    if (snap) {
+      const same = snap.cart.lines.find((l) => l.id === line.id);
+      if (same) same.quantity = Math.min(same.product.maxQuantity, same.quantity + line.quantity);
+      else snap.cart.lines.push(line);
+      writeSnapshot(snap);
+      return { ok: true, value: undefined };
+    }
+    const added = readAdded();
+    const same = added.find((l) => l.id === line.id);
+    /* Adds the line's own quantity (1 from a listing card, the chosen quantity from a product page). */
+    if (same) same.quantity = Math.min(same.product.maxQuantity, same.quantity + line.quantity);
+    else added.push(line);
+    writeAdded(added);
+    return { ok: true, value: undefined };
   },
   async setQuantity(lineId) {
     await wait(450);

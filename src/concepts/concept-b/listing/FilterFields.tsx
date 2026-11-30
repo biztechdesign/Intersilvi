@@ -1,6 +1,7 @@
 "use client";
 
-import { Checkbox, Field, Radio, TextInput } from "@/design-system";
+import { Checkbox, Icon, Radio } from "@/design-system";
+import { RangeSlider } from "./RangeSlider";
 import { Flag, type FlagId } from "../components/BrandMark";
 import type { CountryCollection, CountryId, HorseCategory, HorseCategoryId, ListingFacets, ListingQuery } from "@/lib/listing/types";
 
@@ -8,12 +9,15 @@ export const flagOf = (id: CountryId): FlagId => (id === "en" ? "com" : id);
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-function Group({ legend, children }: { legend: string; children: React.ReactNode }) {
+function Group({ legend, children, open = true }: { legend: string; children: React.ReactNode; open?: boolean }) {
   return (
-    <fieldset className="m-0 min-w-0 border-0 border-b border-line p-0 pb-5">
-      <legend className="mb-3 p-0 text-label font-bold text-fg">{legend}</legend>
-      <div className="grid gap-1">{children}</div>
-    </fieldset>
+    <details open={open} className="group border-b border-line pb-5">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-fg [&::-webkit-details-marker]:hidden">
+        {legend}
+        <Icon name="chevron-down" size={18} className="flex-none text-fg-secondary transition-transform duration-fast group-open:rotate-180" />
+      </summary>
+      <div className="mt-1 grid gap-1 text-fg-secondary [&_label>span:first-child]:!text-sm [&_label>span:first-child]:!leading-snug [&_label]:text-fg [&_input:checked~label]:font-medium">{children}</div>
+    </details>
   );
 }
 
@@ -33,27 +37,28 @@ export function FilterFields({
   facets: ListingFacets;
   categories: HorseCategory[];
   countries: CountryCollection[];
-  onChange: (patch: Partial<ListingQuery>) => void;
+  onChange: (patch: Partial<ListingQuery> | ((cur: ListingQuery) => Partial<ListingQuery>)) => void;
   idPrefix: string;
 }) {
   return (
     <div className="grid gap-5">
       <Group legend="Product category">
-        <Checkbox id={`${idPrefix}-cat-all`} label="All horse rosettes" name={`${idPrefix}-cat`} checked={q.categories.length === 0} onChange={() => onChange({ categories: [] })} />
+        <Checkbox className="py-1" id={`${idPrefix}-cat-all`} label="All horse rosettes" name={`${idPrefix}-cat`} checked={q.categories.length === 0} onChange={() => onChange({ categories: [] })} />
         {categories.map((c) => (
-          <Checkbox key={c.id} id={`${idPrefix}-cat-${c.id}`} label={c.label} name={`${idPrefix}-cat`} checked={q.categories.includes(c.id as HorseCategoryId)} onChange={() => onChange({ categories: toggle(q.categories, c.id) })} />
+          <Checkbox className="py-1" key={c.id} id={`${idPrefix}-cat-${c.id}`} label={c.label} name={`${idPrefix}-cat`} checked={q.categories.includes(c.id as HorseCategoryId)} onChange={() => onChange((cur) => ({ categories: toggle(cur.categories, c.id as HorseCategoryId) }))} />
         ))}
       </Group>
       <Group legend="Country collection">
-        <Radio id={`${idPrefix}-country-all`} label="All countries" name={`${idPrefix}-country`} checked={!q.country} onChange={() => onChange({ country: undefined })} />
+        <Radio className="py-1" id={`${idPrefix}-country-all`} label="All countries" name={`${idPrefix}-country`} checked={!q.country} onChange={() => onChange({ country: undefined })} />
         {countries.map((c) => (
           <Radio
+            className="py-1"
             key={c.id}
             id={`${idPrefix}-country-${c.id}`}
             label={
               <span className="inline-flex items-center gap-2">
                 <Flag id={flagOf(c.id)} />
-                {c.code} <span className="text-fg-muted">{c.name}</span>
+                {c.name}
               </span>
             }
             name={`${idPrefix}-country`}
@@ -62,51 +67,40 @@ export function FilterFields({
           />
         ))}
       </Group>
-      {facets.diameters.length > 0 ? (
-        <Group legend="Diameter">
-          {facets.diameters.map((d) => (
-            <Checkbox key={d} id={`${idPrefix}-dia-${d}`} label={`${d} cm`} name={`${idPrefix}-dia`} checked={q.diameters.includes(d)} onChange={() => onChange({ diameters: toggle(q.diameters, d).sort((a, b) => a - b) })} />
-          ))}
-        </Group>
-      ) : null}
-      {facets.lengths.length > 0 ? (
-        <Group legend="Total length">
-          {facets.lengths.map((l) => (
-            <Checkbox key={l} id={`${idPrefix}-len-${l}`} label={`${l} cm`} name={`${idPrefix}-len`} checked={q.lengths.includes(l)} onChange={() => onChange({ lengths: toggle(q.lengths, l).sort((a, b) => a - b) })} />
-          ))}
-        </Group>
-      ) : null}
-      <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className="mb-3 p-0 text-label font-bold text-fg">Price (SEK, excl. VAT)</legend>
-        <div className="grid grid-cols-2 gap-3">
-          <Field id={`${idPrefix}-pmin`} label="From">
-            <TextInput
-              id={`${idPrefix}-pmin`}
-              type="number"
-              inputMode="numeric"
-              min={facets.price.min}
-              max={facets.price.max}
-              placeholder={String(facets.price.min)}
-              value={q.priceMin ?? ""}
-              onChange={(e) => onChange({ priceMin: e.target.value === "" ? undefined : Number(e.target.value) })}
-              className="ds-numeric"
-            />
-          </Field>
-          <Field id={`${idPrefix}-pmax`} label="To">
-            <TextInput
-              id={`${idPrefix}-pmax`}
-              type="number"
-              inputMode="numeric"
-              min={facets.price.min}
-              max={facets.price.max}
-              placeholder={String(facets.price.max)}
-              value={q.priceMax ?? ""}
-              onChange={(e) => onChange({ priceMax: e.target.value === "" ? undefined : Number(e.target.value) })}
-              className="ds-numeric"
-            />
-          </Field>
-        </div>
-      </fieldset>
+      <Group legend="Diameter">
+        <RangeSlider
+          label="Diameter"
+          min={facets.diameter.min}
+          max={facets.diameter.max}
+          low={q.diameterMin ?? facets.diameter.min}
+          high={q.diameterMax ?? facets.diameter.max}
+          format={(n) => `${n} cm`}
+          onChange={(lo, hi) => onChange({ diameterMin: lo <= facets.diameter.min ? undefined : lo, diameterMax: hi >= facets.diameter.max ? undefined : hi })}
+        />
+      </Group>
+      <Group legend="Length">
+        <RangeSlider
+          label="Length"
+          min={facets.length.min}
+          max={facets.length.max}
+          low={q.lengthMin ?? facets.length.min}
+          high={q.lengthMax ?? facets.length.max}
+          format={(n) => `${n} cm`}
+          onChange={(lo, hi) => onChange({ lengthMin: lo <= facets.length.min ? undefined : lo, lengthMax: hi >= facets.length.max ? undefined : hi })}
+        />
+      </Group>
+      <Group legend="Price (SEK, excl. VAT)">
+        <RangeSlider
+          label="Price"
+          min={facets.price.min}
+          max={facets.price.max}
+          step={2}
+          low={q.priceMin ?? facets.price.min}
+          high={q.priceMax ?? facets.price.max}
+          format={(n) => `${n}`}
+          onChange={(lo, hi) => onChange({ priceMin: lo <= facets.price.min ? undefined : lo, priceMax: hi >= facets.price.max ? undefined : hi })}
+        />
+      </Group>
     </div>
   );
 }

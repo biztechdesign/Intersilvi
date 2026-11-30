@@ -8,24 +8,9 @@ interface PendingFactProps<T> {
 }
 
 /**
- * Renders a value from PRODUCT.md's unconfirmed list with a visible "To confirm" tag.
- * Once the client confirms it (status "confirmed"), the tag disappears.
+ * Renders a value from PRODUCT.md's unconfirmed list. The visible "To confirm" tag was removed at the client's request,
+ * so the value reads as plain text; `status` and `note` stay in the data so the tag can return when needed.
  */
-export function PendingFact<T>({ fact, render, tone = "light" }: PendingFactProps<T>) {
-  const value = render ? render(fact.value) : String(fact.value);
-  if (fact.status === "confirmed") return <>{value}</>;
-  return (
-    <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <span className="underline decoration-dotted decoration-1 underline-offset-[0.25em]">{value}</span>
-      <span
-        title={fact.note}
-        className={`cursor-help whitespace-nowrap rounded-md px-1.5 py-px align-[0.15em] text-caption font-semibold leading-normal ${
-          tone === "dark" ? "bg-brand-yellow/15 text-brand-yellow" : "bg-status-warning-surface text-status-warning"
-        }`}
-      >
-        To confirm
-        <span className="sr-only">: {fact.note}</span>
-      </span>
-    </span>
-  );
+export function PendingFact<T>({ fact, render }: PendingFactProps<T>) {
+  return <>{render ? render(fact.value) : String(fact.value)}</>;
 }

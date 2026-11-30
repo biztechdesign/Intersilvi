@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Dialog, FileUpload, Icon, Select, StateMessage, Tabs, TextInput, cx } from "@/design-system";
-import { motifCategories, motifs, printColourName, savedLogos, uploadRules, type MotifCategory } from "@/lib/cart/motifs";
+import { Alert, Button, Dialog, Field, FileUpload, Icon, Select, StateMessage, Tabs, TextInput, cx } from "@/design-system";
+import { motifCategories, motifs, printColourName, uploadRules, type MotifCategory } from "@/lib/cart/motifs";
+import { useAccountStore, type SavedLogo } from "@/lib/account/store";
 import type { AppliedLogo, LogoSource, PrintColourId } from "@/lib/cart/types";
 import { MotifGlyph } from "./MotifGlyph";
 import { PrintColourPicker } from "./PrintColourPicker";
@@ -28,10 +29,12 @@ const inkFor: Record<PrintColourId, string | undefined> = {
   other: undefined,
 };
 
-function toDraft(applied?: AppliedLogo): Draft | null {
+function toDraft(applied: AppliedLogo | undefined, logos: SavedLogo[]): Draft | null {
   if (!applied) return null;
-  const glyph = applied.source === "motif" ? motifs.find((m) => m.id === applied.assetId)?.glyph : applied.source === "saved-logo" ? savedLogos.find((l) => l.id === applied.assetId)?.glyph : applied.previewUrl ? undefined : "picture_as_pdf";
-  return { source: applied.source, assetId: applied.assetId, label: applied.label, glyph, previewUrl: applied.previewUrl, colour: applied.colour };
+  const glyph = applied.source === "motif" ? motifs.find((m) => m.id === applied.assetId)?.glyph : undefined;
+  /* A saved logo is looked up in the library, so the preview is the exact saved artwork. */
+  const saved = applied.source === "saved-logo" ? logos.find((l) => l.id === applied.assetId) : undefined;
+  return { source: applied.source, assetId: applied.assetId, label: applied.label, glyph, previewUrl: saved?.previewUrl ?? applied.previewUrl, colour: applied.colour };
 }
 
 /** Square selectable tile used by the motif and saved-logo grids. */
@@ -82,17 +85,7 @@ function MotifsTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) 
   );
   return (
     <div className="grid gap-4">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <TextInput aria-label="Search motifs" type="search" placeholder="Search motifs (e.g. dog, horse, agility)" value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} />
-        <Select aria-label="Category" value={category} onChange={(e) => (setCategory(e.target.value as MotifCategory | "all"), setShown(PAGE))}>
-          <option value="all">All categories</option>
-          {motifCategories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <TextInput aria-label="Search motifs" type="search" placeholder="Search motifs (e.g. dog, horse, agility)" value={query} onChange={(e) => (setQuery(e.target.value), setShown(PAGE))} />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Motif categories">
         {chip("all", "All")}
         {motifCategories.map((c) => chip(c.id, c.label))}
@@ -130,18 +123,20 @@ function MotifsTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) 
   );
 }
 
-function LogosTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) => void }) {
+const colourLabel = (l: SavedLogo) => (l.colourMode === "convert" && l.colour ? `One colour: ${printColourName(l.colour as PrintColourId)}` : "Original colours");
+
+/** My logos: the account's own library (the same list as My account, My logos). Nothing is listed unless the customer saved it. */
+function LogosTab({ draft, onPick, logos }: { draft: Draft | null; onPick: (d: Draft) => void; logos: SavedLogo[] }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "name">("recent");
   const results = useMemo(() => {
-    const list = savedLogos.filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()));
-    return [...list].sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b.addedAt.localeCompare(a.addedAt)));
-  }, [query, sort]);
+    const list = logos.filter((l) => l.description.toLowerCase().includes(query.trim().toLowerCase()));
+    return [...list].sort((a, b) => (sort === "name" ? a.description.localeCompare(b.description) : b.addedAt.localeCompare(a.addedAt)));
+  }, [query, sort, logos]);
   return (
     <div className="grid gap-4">
-      <Alert tone="info">Saved logos below are sample data. Your own saved logos will appear here once you are signed in.</Alert>
-      {savedLogos.length === 0 ? (
-        <StateMessage icon="image" title="You have no saved logos yet" body="Upload a logo and it will be saved to your account for next time." />
+      {logos.length === 0 ? (
+        <StateMessage icon="image" title="No saved logos yet" body="Upload a logo in the next tab and it is saved to My logos, so you can use it again." />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
@@ -159,11 +154,25 @@ function LogosTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) =
                 <li key={l.id}>
                   <Tile
                     selected={draft?.source === "saved-logo" && draft.assetId === l.id}
-                    label={l.name}
-                    onClick={() => onPick({ source: "saved-logo", assetId: l.id, label: l.name, glyph: l.glyph, colour: l.colour })}
-                    sub={<span className="text-caption text-fg-muted">{printColourName(l.colour)}</span>}
+                    label={l.description}
+                    onClick={() =>
+                      onPick({
+                        source: "saved-logo",
+                        assetId: l.id,
+                        label: l.description,
+                        previewUrl: l.previewUrl,
+                        /* The logo's own colour choice starts the print colour; the customer can still change it. */
+                        colour: l.colourMode === "convert" && l.colour ? (l.colour as PrintColourId) : draft?.colour ?? "black",
+                      })
+                    }
+                    sub={<span className="text-caption text-fg-muted">{colourLabel(l)}</span>}
                   >
-                    <MotifGlyph glyph={l.glyph} size={44} />
+                    {l.previewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={l.previewUrl} alt="" className="h-14 w-full object-contain" />
+                    ) : (
+                      <MotifGlyph glyph="image" size={44} />
+                    )}
                   </Tile>
                 </li>
               ))}
@@ -175,7 +184,11 @@ function LogosTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) =
   );
 }
 
-function UploadTab({ draft, onFile }: { draft: Draft | null; onFile: (file: File | null) => void }) {
+/** Upload: the file is saved to the account's My logos, then selected. Uploads are never anonymous, one-off attachments. */
+function UploadTab({ draft, onFile, onSave }: { draft: Draft | null; onFile: (file: File | null) => void; onSave: (description: string) => boolean }) {
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState<string>();
+  const pending = draft?.source === "upload";
   return (
     <div className="grid gap-4">
       <FileUpload
@@ -185,8 +198,28 @@ function UploadTab({ draft, onFile }: { draft: Draft | null; onFile: (file: File
         help={`${uploadRules.extensions.map((e) => e.toUpperCase()).join(", ")}, up to ${uploadRules.maxSizeMb} MB. Vector files (SVG, PDF) print sharpest.`}
         onFile={onFile}
       />
-      <Alert tone="info">Prototype: your file is previewed in this browser only and is not uploaded or saved. Storage and artwork checks need the production backend.</Alert>
-      {draft?.source === "upload" ? null : <p className="text-body-sm text-fg-muted">Choose a file to see it in the preview.</p>}
+      {pending ? (
+        <div className="grid gap-3">
+          <Field id="cart-logo-description" label="Image description" error={error} help="Used to find the logo again in My logos.">
+            <TextInput id="cart-logo-description" value={description} onChange={(e) => setDescription(e.target.value)} aria-invalid={error ? true : undefined} />
+          </Field>
+          <Button
+            variant="primary"
+            iconStart="upload"
+            className="justify-self-start"
+            onClick={() => {
+              if (!description.trim()) return setError("Describe the logo, for example “Club crest, blue and white”.");
+              setError(undefined);
+              if (onSave(description.trim())) setDescription("");
+            }}
+          >
+            Save to My logos
+          </Button>
+        </div>
+      ) : (
+        <p className="text-body-sm text-fg-muted">Choose a file to see it in the preview.</p>
+      )}
+      <Alert tone="info">Prototype: logos are kept in this browser tab only. Storage and artwork checks need the production backend.</Alert>
     </div>
   );
 }
@@ -197,7 +230,8 @@ function UploadTab({ draft, onFile }: { draft: Draft | null; onFile: (file: File
  * leave the line as it was. Reopening starts from what is currently applied to that line.
  */
 export function LogoMotifDialog({ productName, applied, onApply, trigger }: { productName: string; applied?: AppliedLogo; onApply: (logo: AppliedLogo | null) => void; trigger: (open: () => void) => ReactNode }) {
-  const [draft, setDraft] = useState<Draft | null>(toDraft(applied));
+  const { logos, addLogo } = useAccountStore();
+  const [draft, setDraft] = useState<Draft | null>(toDraft(applied, []));
   const [session, setSession] = useState(0);
   const url = useRef<string | null>(null);
 
@@ -211,7 +245,21 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
   const colourName = useMemo(() => (draft ? printColourName(draft.colour) : ""), [draft]);
   const ink = draft ? inkFor[draft.colour] : undefined;
 
+  const picked = useRef<File | null>(null);
+
+  /* Saves the chosen file to My logos (the account library) and selects the saved logo. */
+  function saveUpload(description: string): boolean {
+    const file = picked.current;
+    if (!file || !draft) return false;
+    const saved = addLogo({ name: file.name, description, parent: "Personal account", colourMode: "keep", previewUrl: draft.previewUrl });
+    url.current = null; /* the object URL now belongs to the library */
+    picked.current = null;
+    setDraft({ source: "saved-logo", assetId: saved.id, label: saved.description, previewUrl: saved.previewUrl, colour: draft.colour });
+    return true;
+  }
+
   function onFile(file: File | null) {
+    picked.current = file;
     if (url.current) URL.revokeObjectURL(url.current);
     url.current = null;
     if (!file) return setDraft((d) => (d?.source === "upload" ? null : d));
@@ -220,7 +268,8 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
     setDraft((d) => ({ source: "upload", label: file.name, glyph: isImage ? undefined : "picture_as_pdf", previewUrl: url.current ?? undefined, colour: d?.colour ?? "black" }));
   }
 
-  const startTab = applied?.source === "saved-logo" ? "logos" : applied?.source === "upload" ? "upload" : "motifs";
+  /* My logos first when the customer has saved logos or uses one here; otherwise the motif catalogue is the useful start. */
+  const startTab = applied?.source === "saved-logo" || logos.length > 0 ? "logos" : "motifs";
   const verb = draft?.source === "motif" ? "motif" : "logo";
 
   return (
@@ -230,7 +279,7 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
       description={`For ${productName}. Your choice is applied only when you confirm.`}
       trigger={(open) =>
         trigger(() => {
-          setDraft(toDraft(applied));
+          setDraft(toDraft(applied, logos));
           setSession((s) => s + 1);
           open();
         })
@@ -256,7 +305,7 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
           </Button>
           <Button
             variant="primary"
-            disabled={!draft}
+            disabled={!draft || draft.source === "upload"}
             onClick={() => {
               if (!draft) return;
               onApply({ source: draft.source, assetId: draft.assetId, label: draft.label, previewUrl: draft.previewUrl, colour: draft.colour });
@@ -274,9 +323,9 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
           label="Logo and motif source"
           defaultId={startTab}
           items={[
-            { id: "logos", label: "My logos", content: <LogosTab draft={draft} onPick={setDraft} /> },
+            { id: "logos", label: "My logos", content: <LogosTab draft={draft} onPick={setDraft} logos={logos} /> },
             { id: "motifs", label: "Predefined motifs", content: <MotifsTab draft={draft} onPick={setDraft} /> },
-            { id: "upload", label: "Upload logo", content: <UploadTab draft={draft} onFile={onFile} /> },
+            { id: "upload", label: "Upload logo", content: <UploadTab draft={draft} onFile={onFile} onSave={saveUpload} /> },
           ]}
         />
         <section aria-label="Preview" className="grid content-start gap-4 rounded-lg border border-line bg-surface-alt p-4 lg:sticky lg:top-0">

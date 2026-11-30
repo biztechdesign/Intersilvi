@@ -52,7 +52,7 @@ export function Tabs({ items, label, defaultId }: { items: TabItem[]; label: str
               onKeyDown={(e) => onKey(e, i)}
               className={cx(
                 "relative -mb-px min-h-11 whitespace-nowrap px-4 text-nav transition-colors duration-fast after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-center after:bg-selected after:transition-transform after:duration-base after:ease-emphasized motion-reduce:after:transition-none",
-                selected ? "text-fg after:scale-x-100" : "text-fg-muted after:scale-x-0 hover:text-fg",
+                selected ? "font-bold text-fg after:scale-x-100" : "text-fg-secondary after:scale-x-0 hover:text-fg",
               )}
             >
               {t.label}

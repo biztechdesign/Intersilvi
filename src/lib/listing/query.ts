@@ -13,13 +13,9 @@ const SORT_IDS = sortOptions.map((s) => s.id);
 const COUNTRY_IDS: CountryId[] = ["se", "en", "no", "dk", "fi", "de"];
 const CATEGORY_IDS: HorseCategoryId[] = ["dressage", "show-jumping", "clear-round", "eventing", "special"];
 
-const nums = (v: string | null) =>
-  (v ?? "")
-    .split(",")
-    .map(Number)
-    .filter((n) => Number.isFinite(n) && n > 0);
+const num = (v: string | null) => (v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
-export const emptyQuery: ListingQuery = { categories: [], diameters: [], lengths: [], sort: "recommended", page: 1 };
+export const emptyQuery: ListingQuery = { categories: [], sort: "recommended", page: 1 };
 
 /** The URL is the single source of truth for the filters, so links are shareable and drawer/sidebar never disagree. */
 export function parseQuery(sp: URLSearchParams): ListingQuery {
@@ -30,8 +26,10 @@ export function parseQuery(sp: URLSearchParams): ListingQuery {
   return {
     country: country && COUNTRY_IDS.includes(country) ? country : undefined,
     categories: (sp.get("cat") ?? "").split(",").filter((c): c is HorseCategoryId => CATEGORY_IDS.includes(c as HorseCategoryId)),
-    diameters: nums(sp.get("dia")),
-    lengths: nums(sp.get("len")),
+    diameterMin: num(sp.get("dmin")),
+    diameterMax: num(sp.get("dmax")),
+    lengthMin: num(sp.get("lmin")),
+    lengthMax: num(sp.get("lmax")),
     priceMin: sp.get("pmin") && Number.isFinite(pmin) ? pmin : undefined,
     priceMax: sp.get("pmax") && Number.isFinite(pmax) ? pmax : undefined,
     sort: sort && SORT_IDS.includes(sort) ? sort : "recommended",
@@ -43,8 +41,10 @@ export function toParams(q: ListingQuery): URLSearchParams {
   const p = new URLSearchParams();
   if (q.country) p.set("country", q.country);
   if (q.categories.length) p.set("cat", q.categories.join(","));
-  if (q.diameters.length) p.set("dia", q.diameters.join(","));
-  if (q.lengths.length) p.set("len", q.lengths.join(","));
+  if (q.diameterMin !== undefined) p.set("dmin", String(q.diameterMin));
+  if (q.diameterMax !== undefined) p.set("dmax", String(q.diameterMax));
+  if (q.lengthMin !== undefined) p.set("lmin", String(q.lengthMin));
+  if (q.lengthMax !== undefined) p.set("lmax", String(q.lengthMax));
   if (q.priceMin !== undefined) p.set("pmin", String(q.priceMin));
   if (q.priceMax !== undefined) p.set("pmax", String(q.priceMax));
   if (q.sort !== "recommended") p.set("sort", q.sort);
@@ -57,8 +57,10 @@ export function applyFilters(products: ListingProduct[], q: ListingQuery): Listi
     (p) =>
       (!q.country || p.countries.includes(q.country)) &&
       (q.categories.length === 0 || q.categories.includes(p.categoryId)) &&
-      (q.diameters.length === 0 || q.diameters.includes(p.diameterCm)) &&
-      (q.lengths.length === 0 || q.lengths.includes(p.lengthCm)) &&
+      (q.diameterMin === undefined || p.diameterCm >= q.diameterMin) &&
+      (q.diameterMax === undefined || p.diameterCm <= q.diameterMax) &&
+      (q.lengthMin === undefined || p.lengthCm >= q.lengthMin) &&
+      (q.lengthMax === undefined || p.lengthCm <= q.lengthMax) &&
       (q.priceMin === undefined || p.price.amount >= q.priceMin) &&
       (q.priceMax === undefined || p.price.amount <= q.priceMax),
   );
@@ -82,11 +84,11 @@ export function paginate<T>(items: T[], page: number, size = PAGE_SIZE): { items
 export function facetsOf(products: ListingProduct[]): ListingFacets {
   const prices = products.map((p) => p.price.amount);
   return {
-    diameters: [...new Set(products.map((p) => p.diameterCm))].sort((a, b) => a - b),
-    lengths: [...new Set(products.map((p) => p.lengthCm))].sort((a, b) => a - b),
+    diameter: { min: Math.min(...products.map((p) => p.diameterCm)), max: Math.max(...products.map((p) => p.diameterCm)) },
+    length: { min: Math.min(...products.map((p) => p.lengthCm)), max: Math.max(...products.map((p) => p.lengthCm)) },
     price: { min: Math.min(...prices), max: Math.max(...prices) },
   };
 }
 
 export const hasActiveFilters = (q: ListingQuery) =>
-  !!q.country || q.categories.length > 0 || q.diameters.length > 0 || q.lengths.length > 0 || q.priceMin !== undefined || q.priceMax !== undefined;
+  !!q.country || q.categories.length > 0 || q.diameterMin !== undefined || q.diameterMax !== undefined || q.lengthMin !== undefined || q.lengthMax !== undefined || q.priceMin !== undefined || q.priceMax !== undefined;

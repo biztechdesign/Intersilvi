@@ -31,8 +31,8 @@ export function stubSlugs(): { slug: string[] }[] {
   found.add("checkout");
   found.add("wishlist");
   found.add("quickorder");
-  /* Product pages the horse listing links to (placeholders until the product page exists). */
-  for (const p of horseProducts) found.add(`horse-rosettes/${p.slug}`);
-  for (const own of ["account/login", "account/register", "account/choose", "cart", "horse-rosettes", "concept-a", "concept-b", "design-system"]) found.delete(own);
+  /* Stock horse rosette pages have their own route (horse-rosettes/[slug]); never generate a stub over them. */
+  for (const p of horseProducts) if (p.kind === "stock") found.delete(`horse-rosettes/${p.slug}`);
+  for (const own of ["account/login", "account/register", "account/register/company", "account/register/association", "account/register/personal", "account/choose", "about-us", "contact-us", "colour-chart", "checkout", "checkout/confirmation", "account", "account/information", "account/addresses", "account/orders", "account/wishlist", "account/reviews", "account/designs", "account/subscription", "account/logos", "cart", "horse-rosettes", "concept-a", "concept-b", "design-system"]) found.delete(own);
   return [...found].map((s) => ({ slug: s.split("/") }));
 }

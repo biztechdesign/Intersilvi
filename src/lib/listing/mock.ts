@@ -88,7 +88,27 @@ export const horseProducts: ListingProduct[] = SEEDS.map((s, i) => {
     lengthCm: LENGTHS[(i * 3) % LENGTHS.length]!,
     price: { amount: 38 + ((i * 7) % 11) * 6, currency: "SEK" },
     designs: designs(i, 3 + (i % 4), s.label),
-    requiresOptions: true,
-    source: "synthetic",
+    kind: "stock" as const,
+    /* Most stock rosettes also need a centre disc chosen on the product page. Every fifth one needs only the design,
+       which the card's swatches provide, so it can be added straight from the listing. */
+    requiredOptions: (i % 5 === 4 ? ["design"] : ["design", "centre"]) as ("design" | "centre")[],
+    source: "synthetic" as const,
   };
+});
+
+/** A custom rosette model in the same listing, to exercise the "Design now" action. */
+horseProducts.push({
+  id: "hr-custom-horse-rosette",
+  name: "Custom horse rosette",
+  slug: "custom-horse-rosette",
+  href: "/design-your-own/custom-horse-rosette",
+  categoryId: "special",
+  countries: ["se", "en", "no", "dk", "fi", "de"],
+  diameterCm: 18,
+  lengthCm: 42,
+  price: { amount: 68, currency: "SEK" },
+  designs: designs(2, 4, "1st"),
+  kind: "custom",
+  requiredOptions: [],
+  source: "synthetic",
 });

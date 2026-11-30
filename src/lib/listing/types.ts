@@ -44,20 +44,28 @@ export interface ListingProduct {
   /** Price excluding VAT. Same for every design of the product. */
   price: Money;
   designs: ProductDesign[];
-  /** True when the product needs a choice (design, centre disc) before it can be bought. The listing never adds these directly. */
-  requiresOptions: boolean;
-  /** Only products explicitly marked eligible may offer a quick add. None are in the prototype data. */
-  quickAdd?: boolean;
+  /**
+   * "stock": a ready-made product (primary action: Add to cart). "custom": a custom rosette model (primary action:
+   * Design now, which opens the model page, never the designer). Always set from product data, never inferred from the name.
+   */
+  kind: ProductKind;
+  /** Choices the customer must make before a stock product can be bought. The listing card can supply "design" only. */
+  requiredOptions: ProductOption[];
   source: "synthetic" | "live-site";
 }
+
+export type ProductKind = "stock" | "custom";
+export type ProductOption = "design" | "centre";
 
 export type SortId = "recommended" | "price-asc" | "price-desc" | "name-asc";
 
 export interface ListingQuery {
   country?: CountryId;
   categories: HorseCategoryId[];
-  diameters: number[];
-  lengths: number[];
+  diameterMin?: number;
+  diameterMax?: number;
+  lengthMin?: number;
+  lengthMax?: number;
   priceMin?: number;
   priceMax?: number;
   sort: SortId;
@@ -65,7 +73,7 @@ export interface ListingQuery {
 }
 
 export interface ListingFacets {
-  diameters: number[];
-  lengths: number[];
+  diameter: { min: number; max: number };
+  length: { min: number; max: number };
   price: { min: number; max: number };
 }

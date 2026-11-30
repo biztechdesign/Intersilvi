@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Alert, Button, Icon, QuantityStepper, cx } from "@/design-system";
 import { RosetteArt } from "@/components/art/RosetteArt";
 import { formatMoney } from "@/lib/format";
@@ -9,7 +10,7 @@ import type { AppliedLogo, CartLine, PrintColourId } from "@/lib/cart/types";
 import { LogoMotifDialog } from "./LogoMotifDialog";
 import { MotifGlyph } from "./MotifGlyph";
 import { PrintColourPicker } from "./PrintColourPicker";
-import { motifs, printColourName, savedLogos } from "@/lib/cart/motifs";
+import { motifs, printColourName } from "@/lib/cart/motifs";
 
 interface Props {
   line: CartLine;
@@ -27,12 +28,14 @@ interface Props {
 }
 
 function LogoThumb({ logo }: { logo: AppliedLogo }) {
-  const glyph = logo.source === "motif" ? motifs.find((m) => m.id === logo.assetId)?.glyph : logo.source === "saved-logo" ? savedLogos.find((l) => l.id === logo.assetId)?.glyph : "picture_as_pdf";
+  /* A saved or uploaded logo shows its real artwork. An object URL does not survive a reload, so a failed image falls back to a neutral mark. */
+  const [broken, setBroken] = useState(false);
+  const glyph = logo.source === "motif" ? motifs.find((m) => m.id === logo.assetId)?.glyph : undefined;
   return (
     <span className="grid h-24 w-24 flex-none place-items-center overflow-hidden rounded-md border border-line bg-surface">
-      {logo.previewUrl ? (
+      {logo.previewUrl && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo.previewUrl} alt="" className="max-h-full max-w-full object-contain p-1" />
+        <img src={logo.previewUrl} alt={`Artwork: ${logo.label}`} onError={() => setBroken(true)} className="max-h-full max-w-full object-contain p-1" />
       ) : (
         <MotifGlyph glyph={glyph ?? "image"} size={56} />
       )}

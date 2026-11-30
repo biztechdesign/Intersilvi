@@ -5,6 +5,7 @@ import { primaryNav, utilityLinks } from "@/content/site";
 import { rebaseLink, rebaseNav } from "@/lib/content/paths";
 import { HelpLauncher } from "@/design-system/components/HelpLauncher";
 import { SiteFooter } from "@/concepts/concept-b/components/SiteFooter";
+import { TrustSection } from "@/concepts/concept-b/sections/TrustSection";
 import { SiteHeader } from "@/concepts/concept-b/components/SiteHeader";
 import { BASE } from "@/concepts/concept-b/base";
 import { dsFontVariables } from "@/design-system/fonts";
@@ -34,6 +35,8 @@ export default async function ConceptBLayout({ children }: { children: ReactNode
       <main id="main" tabIndex={-1} className="focus:outline-none">
         {children}
       </main>
+      {/* Trust badges above the footer on every page. */}
+      <TrustSection />
       <SiteFooter />
       <HelpLauncher tone="accent" />
       <RevealObserver />
