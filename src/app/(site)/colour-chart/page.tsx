@@ -27,7 +27,7 @@ export default function ColourChartPage() {
           title="Colour chart"
           description="Ribbon colours, patterns, metallic ribbon and tassels for our rosettes and sashes. Screen colours are indicative."
           image={media.bannerRibbons}
-          position="50% 50%"
+          position="50% 55%"
         />
       </div>
 

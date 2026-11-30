@@ -4,7 +4,7 @@ import { Photo } from "./Photo";
 
 /**
  * Page header shared with the Horse rosettes listing: breadcrumb, then the title on the left and the intro on the
- * right, then the page banner photo (3:1 from tablet up, a 2:1 crop on phones).
+ * right, then a slim banner photo (about 190px tall on desktop).
  */
 export function PageHeader({
   crumbs,
@@ -13,7 +13,7 @@ export function PageHeader({
   image,
   position,
   titleId,
-  bannerClassName = "aspect-[2/1] sm:aspect-[3/1]",
+  bannerClassName = "h-36 sm:h-44 lg:h-48",
 }: {
   crumbs: { label: string; href?: string }[];
   title: string;

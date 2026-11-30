@@ -24,7 +24,7 @@ export default function ContactPage() {
         title="Contact us"
         description="We are here to help with your questions, orders and special requests. You can also request ribbon colour samples, to see the colours in real life before you place your order."
         image={media.bannerContact}
-        position="60% 60%"
+        position="60% 70%"
       />
 
       <div className="mt-8">

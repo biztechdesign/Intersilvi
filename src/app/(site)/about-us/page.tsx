@@ -32,7 +32,7 @@ export default function AboutPage() {
           titleId="about-title"
           description={hero.intro}
           image={media.bannerAbout}
-          position="50% 50%"
+          position="50% 25%"
         />
       </div>
 
