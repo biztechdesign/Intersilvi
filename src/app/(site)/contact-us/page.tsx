@@ -23,8 +23,8 @@ export default function ContactPage() {
         crumbs={[{ label: "Home", href: HOME }, { label: "Contact us" }]}
         title="Contact us"
         description="We are here to help with your questions, orders and special requests. You can also request ribbon colour samples, to see the colours in real life before you place your order."
-        image={media.workshopRosette}
-        position="50% 45%"
+        image={media.bannerContact}
+        position="60% 60%"
       />
 
       <div className="mt-8">

@@ -26,8 +26,8 @@ export default function ColourChartPage() {
           crumbs={[{ label: "Home", href: HOME }, { label: "Colour chart" }]}
           title="Colour chart"
           description="Ribbon colours, patterns, metallic ribbon and tassels for our rosettes and sashes. Screen colours are indicative."
-          image={media.eventTrophiesMedals}
-          position="85% 72%"
+          image={media.bannerRibbons}
+          position="50% 50%"
         />
       </div>
 

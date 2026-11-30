@@ -31,8 +31,8 @@ export default function AboutPage() {
           title="About us"
           titleId="about-title"
           description={hero.intro}
-          image={media[hero.image.media]}
-          position="50% 48%"
+          image={media.bannerAbout}
+          position="50% 50%"
         />
       </div>
 

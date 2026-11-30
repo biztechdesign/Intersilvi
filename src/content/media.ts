@@ -23,6 +23,31 @@ const site = (path: string) => `https://designer.intersilvi.se/media/${path}`;
 const unsplash = (id: string) => `https://images.unsplash.com/${id}`;
 
 export const media = {
+  /* Page banners supplied by the client (3:1, 2172x724). */
+  bannerHorseRosettes: {
+    src: "/images/concept-b/banners/banner-horse-rosettes.webp",
+    alt: "A bay horse in a sunlit show arena wearing a blue and gold rosette on its bridle and a rosette on its blue rug",
+    origin: "client",
+    sourceUrl: "Supplied by the client (2026-11-30)",
+  },
+  bannerRibbons: {
+    src: "/images/concept-b/banners/banner-ribbons.webp",
+    alt: "Rolls and loops of satin and grosgrain ribbon in many colours, with a fan of colour swatches on a marble surface",
+    origin: "client",
+    sourceUrl: "Supplied by the client (2026-11-30)",
+  },
+  bannerAbout: {
+    src: "/images/concept-b/banners/banner-about.webp",
+    alt: "A woman in a leather apron hand-sewing a burgundy and cream rosette at a wooden workshop table, with finished rosettes on the wall and ribbon rolls on shelves",
+    origin: "client",
+    sourceUrl: "Supplied by the client (2026-11-30)",
+  },
+  bannerContact: {
+    src: "/images/concept-b/banners/banner-contact.webp",
+    alt: "A navy envelope, an at-sign card and wooden blocks with phone and location marks on a desk, with a pen and a headset",
+    origin: "client",
+    sourceUrl: "Supplied by the client (2026-11-30)",
+  },
   /* Supplied by the client */
   dogsRosettesLineup: {
     src: "/images/concept-b/dogs-rosettes-lineup-3.webp",

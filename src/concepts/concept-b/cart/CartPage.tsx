@@ -25,80 +25,11 @@ import type {
   PrintColourId,
 } from "@/lib/cart/types";
 import { BASE, HOME } from "../base";
+import { CalendarIcon } from "./CalendarIcon";
 import { CartLineCard } from "./CartLineCard";
 import { CartSidebar } from "./CartSidebar";
 
 const today = () => new Date().toISOString().slice(0, 10);
-
-/** Full-colour calendar illustration for the empty date state (red top, white page, blue days; colours from the status palette). */
-function CalendarArt() {
-  const cell = (c: number, r: number) => {
-    const tone =
-      r === 0 && c >= 2
-        ? "fill-status-info"
-        : r === 1 && c === 1
-          ? "fill-status-info opacity-60"
-          : "fill-line";
-    return (
-      <rect
-        key={`${c}-${r}`}
-        x={14 + c * 11}
-        y={30 + r * 9.5}
-        width="8.5"
-        height="7"
-        rx="1.5"
-        className={tone}
-      />
-    );
-  };
-  const cells = [0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((c) => cell(c, r)));
-  return (
-    <svg aria-hidden="true" viewBox="0 0 72 72" width="100%" height="100%">
-      <rect
-        x="6"
-        y="12"
-        width="60"
-        height="52"
-        rx="7"
-        className="fill-surface"
-      />
-      <path
-        d="M6 19a7 7 0 0 1 7-7h46a7 7 0 0 1 7 7v10H6z"
-        className="fill-status-error"
-      />
-      <rect
-        x="18"
-        y="5"
-        width="5"
-        height="14"
-        rx="2.5"
-        className="fill-line-strong"
-      />
-      <rect
-        x="33.5"
-        y="5"
-        width="5"
-        height="14"
-        rx="2.5"
-        className="fill-line-strong"
-      />
-      <rect
-        x="49"
-        y="5"
-        width="5"
-        height="14"
-        rx="2.5"
-        className="fill-line-strong"
-      />
-      {cells}
-      <path
-        d="M66 52v6a7 7 0 0 1-7 7h-6a7 7 0 0 0 7-7v-6z"
-        className="fill-surface-soft"
-        opacity="0.9"
-      />
-    </svg>
-  );
-}
 
 /** Free shipping rule published on the live shop: order value over SEK 3,750, ordered at least 30 days before the products are needed. */
 const FREE_SHIPPING_FROM = 3750;
@@ -194,9 +125,9 @@ function ShippingAndDelivery({
         ) : (
           <label
             htmlFor="delivery-date"
-            className="grid h-20 w-20 cursor-pointer place-items-center sm:h-24 sm:w-24"
+            className="block h-20 w-20 cursor-pointer sm:h-24 sm:w-24"
           >
-            <CalendarArt />
+            <CalendarIcon className="h-full w-full" />
             <span className="sr-only">Choose a requested delivery date</span>
           </label>
         )}

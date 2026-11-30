@@ -72,8 +72,8 @@ export function ScreenHeading({ title, intro, align = "start", headingRef }: { t
 /** One compact "Need help?" line at the foot of every registration screen (logo guidance is not needed while registering). */
 export function RegistrationHelp() {
   return (
-    <section aria-label="Help">
-      <Panel variant="filled" padding="sm" className="flex items-center gap-4">
+    <section aria-label="Help" className="h-full">
+      <Panel padding="sm" className="flex h-full items-center gap-4">
         <IconBadge icon="headset" />
         <p className="min-w-0 text-body-sm text-fg-secondary">
           <span className="font-semibold text-fg">Need help?</span> Call us at{" "}
