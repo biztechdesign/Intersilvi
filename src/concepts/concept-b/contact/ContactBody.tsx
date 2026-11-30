@@ -28,9 +28,9 @@ export function ContactBody() {
   }
 
   return (
-    <div className="grid gap-8">
-      <EnquiryTypeSelector value={type} onChange={choose} />
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-8">
+        <EnquiryTypeSelector value={type} onChange={choose} />
         <div className="min-w-0">
           <ContactForm def={forms.general} hidden={type !== "general"} />
           <ContactForm
@@ -43,8 +43,8 @@ export function ContactBody() {
             }
           />
         </div>
-        <ContactInformation />
       </div>
+      <ContactInformation />
     </div>
   );
 }
