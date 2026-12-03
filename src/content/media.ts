@@ -167,9 +167,9 @@ export const media = {
 
 export type MediaKey = keyof typeof media;
 
-/** Official logo from intersilvi.com. Only a 189×81 raster exists on the live site; request the vector original. */
+/** Official logo: the client-supplied original (intersilvi.avif, 189×81), unchanged. Request the vector original for sharper rendering. */
 export const brandLogo = {
-  src: "https://designer.intersilvi.com/media/logo/default/intersilvi.png",
+  src: "/images/concept-b/logo-intersilvi-original.webp",
   width: 189,
   height: 81,
   alt: "Inter Silvi AB, Sweden",
