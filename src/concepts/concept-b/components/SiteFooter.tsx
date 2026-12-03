@@ -7,8 +7,8 @@ import { contact } from "@/content/site";
 import { ButtonLink, Icon, type IconName } from "@/design-system";
 import { HOME } from "../base";
 
-/** Client-supplied original logo (intersilvi.avif, 189×81) at its own size. Only its black lettering (INTER, SWEDEN, rule, ®) is turned white so it reads on the navy footer; nothing else is changed. */
-const footerLogo = { src: "/images/concept-b/logo-intersilvi-footer.webp", width: 189, height: 81 };
+/** Client-supplied original logo (intersilvi.avif) at its own size, with the invisible transparent margins cropped so it lines up left. Only its black lettering (INTER, SWEDEN, rule, ®) is turned white so it reads on the navy footer; nothing else is changed. */
+const footerLogo = { src: "/images/concept-b/logo-intersilvi-footer-trim.webp", width: 140, height: 81 };
 import { FooterNewsletter } from "./FooterNewsletter";
 import { FooterColumn } from "./FooterColumn";
 import { SocialMark } from "./BrandMark";
