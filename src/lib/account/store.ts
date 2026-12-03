@@ -36,8 +36,12 @@ export interface SavedLogo {
   description: string;
   parent: string;
   colourMode: LogoColourMode;
-  /** Print colour id when the colours are converted. */
+  /** Print colour id when the colours are converted (single-colour form). */
   colour?: string;
+  /** Final colours, as hex, when the logo was reduced to a set number of colours in the upload flow. */
+  colours?: string[];
+  /** Clean-up applied before saving, e.g. "Background removed". */
+  cleanup?: string[];
   /** Object URL: valid for this page session only, so logos are not written to storage. */
   previewUrl?: string;
   addedAt: string;

@@ -1,59 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Button, Field, FileUpload, Radio, Select, TextInput, describedBy } from "@/design-system";
-import { useAccountStore, type LogoColourMode } from "@/lib/account/store";
+import { useEffect, useState } from "react";
+import { Alert, Button, FileUpload } from "@/design-system";
+import { useAccountStore } from "@/lib/account/store";
 import { authAdapter, type LinkedAccount } from "@/lib/auth/adapter";
 import { printColours, uploadRules } from "@/lib/cart/motifs";
 import { AccountEmpty, AccountHeading, AccountPanel, PrototypeNote } from "./parts";
-
-const supported = printColours.filter((c) => c.supported);
+import { LogoUploadFlow } from "./LogoUploadFlow";
 
 /**
- * My logos: the library first, then the upload form. Parent account, colour handling, description and file follow the
- * client's reference. The library is the account's own: nothing is shared across accounts, and the prototype keeps logos for
- * this page session only. The cart's My logos tab reads a separate prototype list; one shared library needs the backend.
+ * My logos: the library first, then the upload. Choosing a file opens the upload flow (LogoUploadFlow): description,
+ * parent account and how the image is used, then optional clean-up and colour conversion, following the client's reference.
+ * The library is the account's own: nothing is shared across accounts, and the prototype keeps logos for this page session
+ * only. The cart's My logos tab reads a separate prototype list; one shared library needs the backend.
  */
 export function LogosView() {
   const { logos, addLogo, removeLogo } = useAccountStore();
   const [accounts, setAccounts] = useState<LinkedAccount[]>([]);
-  const [parent, setParent] = useState("");
-  const [mode, setMode] = useState<LogoColourMode>("keep");
-  const [colour, setColour] = useState("gold");
-  const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [errors, setErrors] = useState<{ description?: string; file?: string }>({});
   const [saved, setSaved] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
-  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    authAdapter.listAccounts().then((a) => {
-      setAccounts(a);
-      setParent(a[0]?.id ?? "");
-    });
+    authAdapter.listAccounts().then(setAccounts);
   }, []);
 
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const found = { description: description.trim() ? undefined : "Describe the logo, for example “Club crest, blue and white”.", file: file ? undefined : "Choose a logo file." };
-    setErrors(found);
-    setSaved("");
-    if (found.description) return document.getElementById("logo-description")?.focus();
-    if (found.file) return;
-    addLogo({
-      name: file!.name,
-      description: description.trim(),
-      parent: accounts.find((a) => a.id === parent)?.name ?? "Personal account",
-      colourMode: mode,
-      colour: mode === "convert" ? colour : undefined,
-      previewUrl: file!.type.startsWith("image/") ? URL.createObjectURL(file!) : undefined,
-    });
-    setDescription("");
+  /* The flow closed (saved or cancelled): clear the picker so the same file can be chosen again. */
+  function closeFlow() {
     setFile(null);
     setResetKey((k) => k + 1);
-    setSaved("Logo added to your library.");
   }
 
   return (
@@ -80,8 +56,17 @@ export function LogosView() {
                     <p className="text-body-sm font-semibold [overflow-wrap:anywhere]">{l.description}</p>
                     <p className="text-caption text-fg-secondary [overflow-wrap:anywhere]">{l.name}</p>
                     <p className="text-caption text-fg-secondary">
-                      {l.parent} · {l.colourMode === "keep" ? "Original colours" : `One colour: ${printColours.find((c) => c.id === l.colour)?.name ?? ""}`}
+                      {l.parent} · {colourSummary(l)}
                     </p>
+                    {l.colours?.length ? (
+                      <ul aria-label="Colours" className="mt-1.5 flex flex-wrap gap-1">
+                        {l.colours.map((hex, i) => (
+                          <li key={i} title={hex} className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgb(11_29_64/0.2)]" style={{ background: hex }}>
+                            <span className="sr-only">{hex}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                   {confirm === l.id ? (
                     <div role="alert" className="flex flex-wrap items-center gap-2 text-body-sm">
@@ -104,64 +89,34 @@ export function LogosView() {
           )}
         </AccountPanel>
 
-        <AccountPanel id="logo-upload" title="Upload a new logo" description={`${uploadRules.extensions.map((e) => e.toUpperCase()).join(", ")} files, up to ${uploadRules.maxSizeMb} MB.`}>
-          <form ref={formRef} onSubmit={submit} noValidate className="grid gap-5">
-            {accounts.length > 1 ? (
-              <Field id="logo-parent" label="Parent account">
-                <Select id="logo-parent" name="parent" value={parent} onChange={(e) => setParent(e.target.value)}>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : null}
-            <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0">
-              <legend className="mb-1 p-0 text-label text-fg">Colours</legend>
-              <Radio name="colour-mode" checked={mode === "keep"} onChange={() => setMode("keep")} label="Keep the original colours" />
-              <Radio name="colour-mode" checked={mode === "convert"} onChange={() => setMode("convert")} label="Convert to one print colour" />
-              {mode === "convert" ? (
-                <Field id="logo-colour" label="Print colour">
-                  <Select id="logo-colour" name="colour" value={colour} onChange={(e) => setColour(e.target.value)}>
-                    {supported.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                        {c.finish ? ` (${c.finish})` : ""}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : null}
-            </fieldset>
-            <Field id="logo-description" label="Image description" error={errors.description} help="Used to find the logo again and as its text description.">
-              <TextInput
-                id="logo-description"
-                name="description"
-                required
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                aria-invalid={errors.description ? true : undefined}
-                aria-describedby={describedBy("logo-description", { error: errors.description, help: "Used to find the logo again and as its text description." })}
-              />
-            </Field>
-            <div key={resetKey} className="grid gap-2">
-              <FileUpload id="logo-file" label="Logo file" accept={uploadRules.accept} maxSizeMb={uploadRules.maxSizeMb} onFile={(f) => (setFile(f), setErrors((p) => ({ ...p, file: undefined })))} />
-              {errors.file ? (
-                <p role="alert" className="text-body-sm font-semibold text-status-error">
-                  {errors.file}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <Button type="submit" variant="primary" iconStart="upload">
-                Upload logo
-              </Button>
-            </div>
-          </form>
+        <AccountPanel id="logo-upload" title="Upload a new logo" description={`${uploadRules.extensions.map((e) => e.toUpperCase()).join(", ")} files, up to ${uploadRules.maxSizeMb} MB. You can remove the background and change colours in the next step.`}>
+          <div key={resetKey}>
+            <FileUpload id="logo-file" label="Logo file" accept={uploadRules.accept} maxSizeMb={uploadRules.maxSizeMb} onFile={(f) => (setSaved(""), setFile(f))} />
+          </div>
         </AccountPanel>
       </div>
       <PrototypeNote />
+      {file ? (
+        <LogoUploadFlow
+          file={file}
+          accounts={accounts}
+          onClose={closeFlow}
+          onSave={(logo) => {
+            addLogo(logo);
+            setSaved("Logo added to your library.");
+            closeFlow();
+            document.getElementById("logo-library")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
+      ) : null}
     </>
   );
+}
+
+function colourSummary(l: { colourMode: string; colour?: string; colours?: string[]; cleanup?: string[] }) {
+  const parts: string[] = [];
+  if (l.colours?.length) parts.push(`${l.colours.length} ${l.colours.length === 1 ? "colour" : "colours"}`);
+  else if (l.colourMode === "convert" && l.colour) parts.push(`One colour: ${printColours.find((c) => c.id === l.colour)?.name ?? ""}`);
+  else parts.push("Original colours");
+  return [...parts, ...(l.cleanup ?? [])].join(" · ");
 }
