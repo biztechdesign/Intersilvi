@@ -7,6 +7,7 @@ import { DeliverySection } from "@/concepts/concept-b/sections/DeliverySection";
 import { DesignSection } from "@/concepts/concept-b/sections/DesignSection";
 import { EventsSection } from "@/concepts/concept-b/sections/EventsSection";
 import { HeroSection } from "@/concepts/concept-b/sections/HeroSection";
+import { VolumeDiscountSection } from "@/concepts/concept-b/sections/VolumeDiscountSection";
 
 export const metadata: Metadata = { title: { absolute: "Intersilvi" } };
 
@@ -23,6 +24,7 @@ export default async function ConceptBHome() {
       <EventsSection />
       <ColourSection />
       <AboutSection />
+      <VolumeDiscountSection />
     </>
   );
 }

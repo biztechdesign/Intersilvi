@@ -35,6 +35,19 @@ export const aboutCopy = {
   action: { label: "Our story", href: "/concept-a/about-us" } satisfies Link,
 };
 
+/** Volume discount tiers (client reference, 2026-12-04). Amounts in SEK excluding shipping; lead time in working days. */
+export const volumeDiscount = {
+  title: "Volume discount",
+  body: "Save more on larger orders when you can allow a longer production time.",
+  note: "Prices in SEK, excl. shipping",
+  tiers: [
+    { tier: 1, percent: 5, from: "85 000 kr", days: 20 },
+    { tier: 2, percent: 10, from: "125 000 kr", days: 25 },
+    { tier: 3, percent: 13, from: "250 000 kr", days: 30 },
+    { tier: 4, percent: 15, from: "375 000 kr", days: 40, best: true },
+  ],
+};
+
 export const trustBadges: { icon: IconName; title: string; body: string }[] = [
   { icon: "trophy", title: "High quality rosettes", body: "Premium satin & metallic ribbons" },
   { icon: "truck", title: "Fast delivery", body: "Stock 7, custom 10 working days" },
