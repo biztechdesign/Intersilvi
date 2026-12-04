@@ -61,6 +61,12 @@ export const media = {
     origin: "client",
     sourceUrl: "Supplied by the client for Concept B (2026-11-18)",
   },
+  workshopCraftswoman: {
+    src: "/images/concept-b/workshop-craftswoman.webp",
+    alt: "A craftswoman in an Inter Silvi shirt and leather apron pleating a blue and yellow rosette by hand, with finished rosettes and ribbon spools behind her",
+    origin: "client",
+    sourceUrl: "Supplied by the client for the homepage About section (2026-12-04)",
+  },
   eventDogShows: {
     src: "/images/concept-b/event-dog-shows.webp",
     alt: "A golden retriever and a border collie sitting on grass at a dog show, each wearing an award rosette, with a trophy and marquee behind",

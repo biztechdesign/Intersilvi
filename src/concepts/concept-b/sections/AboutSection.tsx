@@ -11,7 +11,7 @@ import { motionClass } from "@/design-system/motion-classes";
  * About us: an editorial two-column section. The workshop photograph sits on the left, and the label, title, short story
  * and action on the right, so it reads differently from the centred craftsmanship section above. Stacks below 1024px (text first, then photo).
  * Copy comes from `aboutCopy` in src/content/concept-b.ts (supplied by the client, including "since 1992").
- * The photo is a provisional stock image of ribbon spools; replace it with a photo of the Osby workshop.
+ * The photo (a craftswoman pleating a rosette in the workshop) was supplied by the client on 2026-12-04.
  */
 export function AboutSection() {
   return (
@@ -43,7 +43,7 @@ export function AboutSection() {
             </div>
           </div>
           <div data-reveal="fade" className="group relative aspect-[4/3] overflow-hidden rounded-lg md:order-1 md:aspect-[4/5] lg:aspect-[4/3]">
-            <Photo asset={media.workshopRosette} sizes="(min-width: 64rem) 55vw, 100vw" position="62% 70%" className={motionClass.mediaZoom} />
+            <Photo asset={media.workshopCraftswoman} sizes="(min-width: 64rem) 55vw, 100vw" position="58% 55%" className={motionClass.mediaZoom} />
           </div>
         </div>
       </div>
