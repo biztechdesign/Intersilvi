@@ -50,6 +50,8 @@ const SYMBOLS = {
   palette: "palette",
   calendar: "calendar_month",
   undo: "undo",
+  more: "more_vert",
+  copy: "content_copy",
   eye: "visibility",
   "eye-off": "visibility_off",
   groups: "groups",

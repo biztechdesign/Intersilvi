@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "../utils";
 import { Button, IconButton } from "./Button";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { motionClass } from "../motion-classes";
 
 /* ---------- Tabs ---------- */
@@ -245,23 +245,47 @@ export function Dropdown({ label, options, value, onChange, icon, align = "end",
 
 /* ---------- Toast ---------- */
 
-/** Transient confirmation (e.g. "Added to cart"). Announced politely; auto-dismisses after 5s; never the only record of an error. */
+export interface ToastMessage {
+  title: string;
+  body?: string;
+  /** Leading icon. Default: a check, for confirmations. */
+  icon?: IconName;
+  /** One follow-up action, e.g. Undo after a removal. Clicking it dismisses the toast. */
+  action?: { label: string; onClick: () => void };
+}
+
+/**
+ * Transient confirmation (e.g. "Added to cart"). Announced politely; auto-dismisses after 5s (8s with an action, so it
+ * can be reached by keyboard); never the only record of an error.
+ */
 export function useToast() {
-  const [toast, setToast] = useState<{ title: string; body?: string } | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5000);
+    const t = setTimeout(() => setToast(null), toast.action ? 8000 : 5000);
     return () => clearTimeout(t);
   }, [toast]);
   const node = (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-toast flex justify-center sm:inset-x-auto sm:right-6">
       {toast ? (
         <div className="ds-inverse pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-md bg-surface-inverse p-4 text-fg-inverse shadow-lg motion-safe:animate-modal-in">
-          <Icon name="check-circle" size={20} className="mt-px flex-none text-brand-yellow" />
+          <Icon name={toast.icon ?? "check-circle"} size={20} className="mt-px flex-none text-brand-yellow" />
           <div className="min-w-0 flex-1">
             <p className="text-body-sm font-bold">{toast.title}</p>
             {toast.body ? <p className="text-body-sm text-fg-inverse-muted">{toast.body}</p> : null}
           </div>
+          {toast.action ? (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action!.onClick();
+                setToast(null);
+              }}
+              className="-my-1 min-h-9 flex-none rounded-button px-3 text-body-sm font-bold text-brand-yellow underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              {toast.action.label}
+            </button>
+          ) : null}
           <IconButton icon="close" label="Dismiss" size="sm" inverse onClick={() => setToast(null)} />
         </div>
       ) : null}

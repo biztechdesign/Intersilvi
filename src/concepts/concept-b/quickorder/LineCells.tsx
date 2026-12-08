@@ -4,29 +4,56 @@ import { useId, useState, type ReactNode } from "react";
 import { Button, Dialog, Field, Icon, Select, Textarea, cx, type IconName } from "@/design-system";
 import { RosetteSwatch } from "@/components/art/RosetteSwatch";
 import { motifs, printColourName } from "@/lib/cart/motifs";
+import type { AppliedLogo } from "@/lib/cart/types";
 import { LogoMotifDialog } from "../cart/LogoMotifDialog";
 import { MotifGlyph } from "../cart/MotifGlyph";
 import { CentrePicker, VariantPicker } from "../product/OptionPickers";
-import { CUTS, TASSELS, extrasSummary, productOf, type QuickLine } from "./model";
+import { CUTS, TASSELS, extrasOf, plural, productOf, type QuickLine } from "./model";
 
 type Update = (patch: Partial<QuickLine>) => void;
 
-/** One cell control: a dashed "add" button while empty, a filled button showing the choice once set. */
-function CellButton({ filled, invalid, icon, onClick, label, children }: { filled: boolean; invalid?: boolean; icon?: IconName; onClick: () => void; label: string; children: ReactNode }) {
+/**
+ * One configuration control. Four looks, so required, optional and done read differently without relying on colour:
+ *   required  "Choose colours": a neutral outlined button (warning only after a failed add-to-cart, see `invalid`).
+ *   optional  "Add logo / motif": a low-emphasis text action with a plus.
+ *   set       the chosen value with an edit mark.
+ *   invalid   red outline plus a message under the control (rendered by the cell).
+ */
+function CellButton({ id, state, invalid, icon, onClick, label, describedBy, children }: { id?: string; state: "required" | "optional" | "set"; invalid?: boolean; icon?: IconName; onClick: () => void; label: string; describedBy?: string; children: ReactNode }) {
   return (
     <button
+      id={id}
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-describedby={describedBy}
       className={cx(
-        "flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-md border px-3 py-1.5 text-left text-body-sm transition-[border-color,background-color] duration-fast ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-        filled ? "border-line-strong bg-surface text-fg hover:border-fg-secondary" : "border-dashed border-line-strong bg-surface-alt text-fg-secondary hover:border-fg-secondary hover:text-fg",
-        invalid && "border-status-error",
+        "group/cell flex min-h-12 w-full min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-body-sm transition-[border-color,background-color,box-shadow] duration-fast ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        state === "optional" ? "border-transparent font-semibold text-fg-link hover:bg-surface-soft" : "border-line-input bg-surface text-fg hover:border-fg-secondary",
+        invalid && "!border-status-error shadow-[0_0_0_1px_rgb(var(--ds-color-status-error))]",
       )}
     >
-      {!filled && icon ? <Icon name={icon} size={18} className="flex-none" /> : null}
-      {children}
+      {state !== "set" && icon ? <Icon name={icon} size={20} className="flex-none" /> : null}
+      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      {state === "set" ? <Icon name="pen" size={16} className="flex-none text-fg-secondary transition-colors duration-fast group-hover/cell:text-fg" /> : null}
     </button>
+  );
+}
+
+/** Two-line value: primary text and a quieter second line. Long values truncate with the full text in the title. */
+const Value = ({ primary, secondary, secondaryClass }: { primary: string; secondary?: ReactNode; secondaryClass?: string }) => (
+  <span className="min-w-0 leading-tight" title={primary}>
+    <span className="line-clamp-2 font-semibold">{primary}</span>
+    {secondary ? <span className={cx("mt-0.5 block truncate text-caption text-fg-secondary", secondaryClass)}>{secondary}</span> : null}
+  </span>
+);
+
+export function CellError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="mt-1.5 flex items-start gap-1 text-caption font-semibold text-status-error">
+      <Icon name="x-circle" size={16} className="flex-none" />
+      {children}
+    </p>
   );
 }
 
@@ -36,27 +63,38 @@ const DoneFooter = (close: () => void) => (
   </Button>
 );
 
-/** Ribbon colours and centre disc for one line, with the same pickers as the product page. */
+/** Ribbon colours and centre disc, with the product page's own pickers. Required. */
 export function ColoursCell({ line, update, showErrors }: { line: QuickLine; update: Update; showErrors: boolean }) {
   const uid = useId().replace(/:/g, "");
   const p = productOf(line);
   const variant = p.variants.find((v) => v.id === line.variantId);
   const centre = p.centreColours.find((c) => c.id === line.centreId);
   const needsCentre = p.rules.centreColourRequired && !centre;
-  const invalid = showErrors && (!variant || needsCentre);
+  const problem = !variant ? "Choose ribbon colours" : needsCentre ? "Choose a centre colour" : null;
+  const invalid = showErrors && !!problem;
+  const errId = `${uid}-err`;
   return (
-    <div className="grid gap-1">
+    <div className="min-w-0">
       <Dialog
-        title={`Colours: ${p.name}`}
+        title={`Colours for ${p.name}`}
         trigger={(open) => (
-          <CellButton filled={!!variant} invalid={invalid} icon="palette" onClick={open} label={variant ? `Change colours for ${p.name}: ${variant.name}` : `Choose colours for ${p.name}`}>
+          <CellButton
+            id={`colours-${line.key}`}
+            state={variant ? "set" : "required"}
+            invalid={invalid}
+            describedBy={invalid ? errId : undefined}
+            icon="palette"
+            onClick={open}
+            label={variant ? `Colours for ${p.name}: ${variant.name}${centre ? `, centre ${centre.name}` : ""}. Change` : `Choose colours for ${p.name}`}
+          >
             {variant ? (
               <>
-                <RosetteSwatch spec={{ shape: p.art?.shape ?? "classic", rings: variant.rings, tails: [variant.rings[0], variant.rings[1], variant.rings[0]], centre: centre?.ribbon ?? variant.previewCentre }} className="h-8 w-8" />
-                <span className="min-w-0 leading-tight">
-                  <span className="block truncate font-semibold">{variant.name}</span>
-                  {p.centreColours.length ? <span className={cx("block truncate text-caption", centre ? "text-fg-secondary" : "text-status-error")}>{centre ? `Centre: ${centre.name}` : "Choose centre colour"}</span> : null}
-                </span>
+                <RosetteSwatch spec={{ shape: p.art?.shape ?? "classic", rings: variant.rings, tails: [variant.rings[0], variant.rings[1], variant.rings[0]], centre: centre?.ribbon ?? variant.previewCentre }} className="h-8 w-8 flex-none" />
+                <Value
+                  primary={variant.name}
+                  secondary={p.centreColours.length ? (centre ? `Centre: ${centre.name}` : "Centre: not chosen") : undefined}
+                  secondaryClass={!centre && invalid ? "text-status-error" : undefined}
+                />
               </>
             ) : (
               "Choose colours"
@@ -70,40 +108,52 @@ export function ColoursCell({ line, update, showErrors }: { line: QuickLine; upd
           {p.centreColours.length ? <CentrePicker name={`cc-${uid}`} colours={p.centreColours} value={line.centreId} onChange={(id) => update({ centreId: id })} /> : null}
         </div>
       </Dialog>
-      {invalid ? <p className="text-caption font-semibold text-status-error">{!variant ? "Choose ribbon colours" : "Choose a centre colour"}</p> : null}
+      {invalid ? <CellError id={errId}>{problem}</CellError> : null}
     </div>
   );
 }
 
-/** Logo or motif for one line: the cart's own dialog, so the choice carries over to the cart unchanged. */
+function LogoThumb({ logo }: { logo: AppliedLogo }) {
+  /* An uploaded logo's preview does not survive a reload: fall back to a neutral mark. */
+  const [broken, setBroken] = useState(false);
+  const glyph = logo.source === "motif" ? motifs.find((m) => m.id === logo.assetId)?.glyph : undefined;
+  return (
+    <span className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-sm border border-line bg-surface">
+      {logo.previewUrl && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo.previewUrl} alt="" onError={() => setBroken(true)} className="max-h-full max-w-full object-contain" />
+      ) : (
+        <MotifGlyph glyph={glyph ?? "image"} size={24} />
+      )}
+    </span>
+  );
+}
+
+/** Logo or motif: the cart's own dialog (My logos, motifs, upload), so the choice carries over unchanged. Optional. */
 export function LogoCell({ line, update }: { line: QuickLine; update: Update }) {
   const p = productOf(line);
   const logo = line.logo;
-  const glyph = logo?.source === "motif" ? motifs.find((m) => m.id === logo.assetId)?.glyph : undefined;
+  if (!p.rules.logo.accepted)
+    return (
+      <p className="flex min-h-12 items-center gap-2 px-3 text-body-sm text-fg-muted">
+        <Icon name="info" size={18} className="flex-none" />
+        Not available for this product
+      </p>
+    );
   return (
     <LogoMotifDialog
       productName={p.name}
       applied={logo}
       onApply={(l) => update({ logo: l ?? undefined })}
       trigger={(open) => (
-        <CellButton filled={!!logo} icon="plus" onClick={open} label={logo ? `Change logo for ${p.name}: ${logo.label}` : `Choose logo for ${p.name}`}>
+        <CellButton state={logo ? "set" : "optional"} icon="plus" onClick={open} label={logo ? `Logo for ${p.name}: ${logo.label}, printed in ${printColourName(logo.colour)}. Change` : `Add logo or motif to ${p.name}`}>
           {logo ? (
             <>
-              <span className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-sm border border-line bg-surface">
-                {logo.previewUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logo.previewUrl} alt="" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <MotifGlyph glyph={glyph ?? "image"} size={22} />
-                )}
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate font-semibold">{logo.label}</span>
-                <span className="block truncate text-caption text-fg-secondary">{printColourName(logo.colour)}</span>
-              </span>
+              <LogoThumb logo={logo} />
+              <Value primary={logo.label} secondary={printColourName(logo.colour)} />
             </>
           ) : (
-            "Choose logo"
+            "Add logo / motif"
           )}
         </CellButton>
       )}
@@ -111,34 +161,29 @@ export function LogoCell({ line, update }: { line: QuickLine; update: Update }) 
   );
 }
 
-/** Printed texts: one per line in the box. The quantity can follow the number of texts. */
+/** Printed texts, one per line. While the quantity follows the texts, saving them updates it. Optional. */
 export function TextsCell({ line, update }: { line: QuickLine; update: Update }) {
   const id = useId();
   const p = productOf(line);
   const [draft, setDraft] = useState(line.texts.join("\n"));
   const count = line.texts.length;
+  const draftCount = draft.split("\n").filter((t) => t.trim()).length;
+  const willFollow = draftCount > 0 && (line.quantityFromTexts || line.texts.length === 0);
   return (
     <Dialog
-      title={`Texts: ${p.name}`}
-      description="Printed on the ribbon tail. One text per rosette, for example a class name or placing."
+      title={`Texts for ${p.name}`}
+      description="Printed on the ribbon tail. Enter one text per rosette, for example a class name or a placing."
       trigger={(open) => (
         <CellButton
-          filled={count > 0}
-          icon="pen"
-          label={count ? `Edit texts for ${p.name}: ${count}` : `Add texts for ${p.name}`}
+          state={count ? "set" : "optional"}
+          icon="plus"
+          label={count ? `Texts for ${p.name}: ${plural(count, "text")} added. Change` : `Add texts to ${p.name}`}
           onClick={() => {
             setDraft(line.texts.join("\n"));
             open();
           }}
         >
-          {count ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-semibold">Texts</span>
-              <span className="ds-numeric grid h-6 min-w-6 place-items-center rounded-full bg-action-primary px-1.5 text-caption font-bold text-fg-inverse">{count}</span>
-            </span>
-          ) : (
-            "Add texts"
-          )}
+          {count ? <Value primary={`${plural(count, "text")} added`} secondary={line.texts[0]} /> : "Add texts"}
         </CellButton>
       )}
       footer={(close) => (
@@ -150,9 +195,7 @@ export function TextsCell({ line, update }: { line: QuickLine; update: Update })
             variant="primary"
             onClick={() => {
               const texts = draft.split("\n").map((t) => t.trim()).filter(Boolean);
-              /* With texts, the quantity follows them until the customer types a quantity of their own. */
-              const follow = texts.length > 0 && (line.quantityFromTexts || line.texts.length === 0);
-              update({ texts, quantityFromTexts: follow, ...(follow ? { quantity: texts.length } : {}) });
+              update({ texts, quantityFromTexts: texts.length > 0 && willFollow, ...(willFollow ? { quantity: texts.length } : {}) });
               close();
             }}
           >
@@ -161,51 +204,53 @@ export function TextsCell({ line, update }: { line: QuickLine; update: Update })
         </>
       )}
     >
-      <Field id={id} label="Texts, one per line" help={`${draft.split("\n").filter((t) => t.trim()).length} texts. The quantity is set to the number of texts; you can change it afterwards.`}>
-        <Textarea id={id} rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={"Class 1 – Dressage Novice\nClass 2 – Dressage Elementary"} />
+      <Field
+        id={id}
+        label="Texts, one per line"
+        help={`${plural(draftCount, "text")}. ${willFollow ? `The quantity will be set to ${draftCount}.` : `The quantity stays at ${line.quantity}, as you set it.`}`}
+      >
+        <Textarea id={id} rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={"Class 1 – Novice\nClass 2 – Elementary"} />
       </Field>
     </Dialog>
   );
 }
 
-/** Extras: tassel and ribbon cut. */
+/** Extras: tassel and ribbon cut. Optional; no extra price in the prototype catalogue. */
 export function ExtrasCell({ line, update }: { line: QuickLine; update: Update }) {
   const id = useId();
   const p = productOf(line);
-  const summary = extrasSummary(line);
+  const extras = extrasOf(line);
+  const primary = extras.length === 1 ? extras[0]! : plural(extras.length, "extra") + " selected";
   return (
-    <div className="grid gap-1">
-      <Dialog
-        title={`Extras: ${p.name}`}
-        trigger={(open) => (
-          <CellButton filled={!!summary} icon="plus" onClick={open} label={summary ? `Change extras for ${p.name}: ${summary}` : `Choose extras for ${p.name}`}>
-            {summary ? <span className="truncate font-semibold">Extras</span> : "Extras"}
-          </CellButton>
-        )}
-        footer={DoneFooter}
-      >
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field id={`${id}-tassel`} label="Tassel">
-            <Select id={`${id}-tassel`} value={line.tassel} onChange={(e) => update({ tassel: e.target.value as QuickLine["tassel"] })}>
-              {TASSELS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field id={`${id}-cut`} label="Ribbon cut">
-            <Select id={`${id}-cut`} value={line.cut} onChange={(e) => update({ cut: e.target.value as QuickLine["cut"] })}>
-              {CUTS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-      </Dialog>
-      {summary ? <p className="truncate text-caption text-fg-secondary">{summary}</p> : null}
-    </div>
+    <Dialog
+      title={`Extras for ${p.name}`}
+      trigger={(open) => (
+        <CellButton state={extras.length ? "set" : "optional"} icon="plus" onClick={open} label={extras.length ? `Extras for ${p.name}: ${extras.join(", ")}. Change` : `Add extras to ${p.name}`}>
+          {extras.length ? <Value primary={primary} secondary={extras.length > 1 ? extras.join(" · ") : undefined} /> : "Add extras"}
+        </CellButton>
+      )}
+      footer={DoneFooter}
+    >
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field id={`${id}-tassel`} label="Tassel">
+          <Select id={`${id}-tassel`} value={line.tassel} onChange={(e) => update({ tassel: e.target.value as QuickLine["tassel"] })}>
+            {TASSELS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id={`${id}-cut`} label="Ribbon cut" help="V-cut is standard.">
+          <Select id={`${id}-cut`} value={line.cut} onChange={(e) => update({ cut: e.target.value as QuickLine["cut"] })}>
+            {CUTS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+    </Dialog>
   );
 }
