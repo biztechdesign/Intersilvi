@@ -22,7 +22,7 @@ function ComboDisc({ v, shape }: { v: ProductVariant; shape: RosetteShape }) {
  * Ribbon colour combinations as tiles. In "variant" mode they are a native radio group (arrow keys move the choice);
  * in "separate-product" mode each tile links to its own product page. Every tile names its colours in text.
  */
-export function VariantPicker({ variants, value, onChange, mode, shape = "classic" }: { variants: ProductVariant[]; value: string; onChange: (id: string) => void; mode: "variant" | "separate-product"; shape?: RosetteShape }) {
+export function VariantPicker({ variants, value, onChange, mode, shape = "classic", name = "ribbon-colours" }: { variants: ProductVariant[]; value: string; onChange: (id: string) => void; mode: "variant" | "separate-product"; shape?: RosetteShape; /** Radio group name: unique per picker when several share a page. */ name?: string }) {
   const selected = variants.find((v) => v.id === value);
   const legend = (
     <>
@@ -61,7 +61,7 @@ export function VariantPicker({ variants, value, onChange, mode, shape = "classi
                 checked ? tileSelected : tileIdle,
               )}
             >
-              <input type="radio" name="ribbon-colours" value={v.id} checked={checked} disabled={!v.available} onChange={() => onChange(v.id)} className="sr-only" />
+              <input type="radio" name={name} value={v.id} checked={checked} disabled={!v.available} onChange={() => onChange(v.id)} className="sr-only" />
               <span className={cx("flex-none", !v.available && "opacity-50")}>
                 <ComboDisc v={v} shape={shape} />
               </span>
@@ -78,12 +78,12 @@ export function VariantPicker({ variants, value, onChange, mode, shape = "classi
 }
 
 /** Centre disc colour: the design-system swatch group, with the chosen colour named in the legend and an inline error. */
-export function CentrePicker({ colours, value, onChange, error }: { colours: CentreColour[]; value?: string; onChange: (id: string) => void; error?: string }) {
+export function CentrePicker({ colours, value, onChange, error, name = "centre-colour" }: { colours: CentreColour[]; value?: string; onChange: (id: string) => void; error?: string; /** Group name and id: unique per picker when several share a page. */ name?: string }) {
   const selected = colours.find((c) => c.id === value);
   return (
-    <div id="centre-colour" className="grid gap-2 [&_legend]:!text-sm [&_legend]:!font-semibold [&_legend]:!tracking-normal">
+    <div id={name} className="grid gap-2 [&_legend]:!text-sm [&_legend]:!font-semibold [&_legend]:!tracking-normal">
       <SwatchGroup
-        name="centre-colour"
+        name={name}
         legend={selected ? `Centre disc colour: ${selected.name}` : "Centre disc colour"}
         options={colours.map((c) => ({ id: c.id, name: c.name, hex: ribbonHex(c.ribbon), disabled: !c.available }))}
         value={value ?? ""}
@@ -91,7 +91,7 @@ export function CentrePicker({ colours, value, onChange, error }: { colours: Cen
         showNames={false}
       />
       {error ? (
-        <p id="centre-colour-error" role="alert" className="text-body-sm font-semibold text-status-error">
+        <p id={`${name}-error`} role="alert" className="text-body-sm font-semibold text-status-error">
           {error}
         </p>
       ) : null}
