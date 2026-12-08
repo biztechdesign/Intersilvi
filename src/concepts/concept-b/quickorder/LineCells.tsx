@@ -19,7 +19,25 @@ type Update = (patch: Partial<QuickLine>) => void;
  *   set       the chosen value with an edit mark.
  *   invalid   red outline plus a message under the control (rendered by the cell).
  */
-function CellButton({ id, state, invalid, icon, onClick, label, describedBy, children }: { id?: string; state: "required" | "optional" | "set"; invalid?: boolean; icon?: IconName; onClick: () => void; label: string; describedBy?: string; children: ReactNode }) {
+function CellButton({
+  id,
+  state,
+  invalid,
+  icon,
+  onClick,
+  label,
+  describedBy,
+  children,
+}: {
+  id?: string;
+  state: "required" | "optional" | "set";
+  invalid?: boolean;
+  icon?: IconName;
+  onClick: () => void;
+  label: string;
+  describedBy?: string;
+  children: ReactNode;
+}) {
   return (
     <button
       id={id}
@@ -28,8 +46,8 @@ function CellButton({ id, state, invalid, icon, onClick, label, describedBy, chi
       aria-label={label}
       aria-describedby={describedBy}
       className={cx(
-        "group/cell flex min-h-12 w-full min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-body-sm transition-[border-color,background-color,box-shadow] duration-fast ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-        state === "optional" ? "border-transparent font-semibold text-fg-link hover:bg-surface-soft" : "border-line-input bg-surface text-fg hover:border-fg-secondary",
+        "group/cell flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border px-3 py-0.5 text-left text-body-sm transition-[border-color,background-color,box-shadow] duration-fast ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        state === "optional" ? "border-transparent font-semibold text-fg-link hover:bg-surface-soft active:bg-surface-alt" : "border-line-input bg-surface text-fg hover:border-fg-secondary active:bg-surface-alt",
         invalid && "!border-status-error shadow-[0_0_0_1px_rgb(var(--ds-color-status-error))]",
       )}
     >
@@ -40,12 +58,21 @@ function CellButton({ id, state, invalid, icon, onClick, label, describedBy, chi
   );
 }
 
-/** Two-line value: primary text and a quieter second line. Long values truncate with the full text in the title. */
-const Value = ({ primary, secondary, secondaryClass }: { primary: string; secondary?: ReactNode; secondaryClass?: string }) => (
-  <span className="min-w-0 leading-tight" title={primary}>
-    <span className="line-clamp-2 font-semibold">{primary}</span>
-    {secondary ? <span className={cx("mt-0.5 block truncate text-caption text-fg-secondary", secondaryClass)}>{secondary}</span> : null}
+/** The chosen value inside a control. Wraps to a second line only when the column is too narrow; the full text is in the title. */
+const Value = ({ primary }: { primary: string }) => (
+  <span className="line-clamp-2 min-w-0 font-semibold leading-tight" title={primary}>
+    {primary}
   </span>
+);
+
+/**
+ * Secondary detail under a control (centre colour, print colour, first text). It sits below the control, so every
+ * control in a row keeps the same height and the controls line up across columns.
+ */
+const Note = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <p className={cx("mt-1 truncate text-caption text-fg-secondary", className)} title={typeof children === "string" ? children : undefined}>
+    {children}
+  </p>
 );
 
 export function CellError({ id, children }: { id: string; children: ReactNode }) {
@@ -89,12 +116,16 @@ export function ColoursCell({ line, update, showErrors }: { line: QuickLine; upd
           >
             {variant ? (
               <>
-                <RosetteSwatch spec={{ shape: p.art?.shape ?? "classic", rings: variant.rings, tails: [variant.rings[0], variant.rings[1], variant.rings[0]], centre: centre?.ribbon ?? variant.previewCentre }} className="h-8 w-8 flex-none" />
-                <Value
-                  primary={variant.name}
-                  secondary={p.centreColours.length ? (centre ? `Centre: ${centre.name}` : "Centre: not chosen") : undefined}
-                  secondaryClass={!centre && invalid ? "text-status-error" : undefined}
+                <RosetteSwatch
+                  spec={{
+                    shape: p.art?.shape ?? "classic",
+                    rings: variant.rings,
+                    tails: [variant.rings[0], variant.rings[1], variant.rings[0]],
+                    centre: centre?.ribbon ?? variant.previewCentre,
+                  }}
+                  className="h-8 w-8 flex-none"
                 />
+                <Value primary={variant.name} />
               </>
             ) : (
               "Choose colours"
@@ -108,6 +139,7 @@ export function ColoursCell({ line, update, showErrors }: { line: QuickLine; upd
           {p.centreColours.length ? <CentrePicker name={`cc-${uid}`} colours={p.centreColours} value={line.centreId} onChange={(id) => update({ centreId: id })} /> : null}
         </div>
       </Dialog>
+      {variant && p.centreColours.length && !invalid ? <Note>{centre ? `Centre: ${centre.name}` : "Centre: not chosen"}</Note> : null}
       {invalid ? <CellError id={errId}>{problem}</CellError> : null}
     </div>
   );
@@ -135,29 +167,32 @@ export function LogoCell({ line, update }: { line: QuickLine; update: Update }) 
   const logo = line.logo;
   if (!p.rules.logo.accepted)
     return (
-      <p className="flex min-h-12 items-center gap-2 px-3 text-body-sm text-fg-muted">
+      <p className="flex min-h-11 items-center gap-2 px-3 text-body-sm text-fg-muted">
         <Icon name="info" size={18} className="flex-none" />
         Not available for this product
       </p>
     );
   return (
-    <LogoMotifDialog
-      productName={p.name}
-      applied={logo}
-      onApply={(l) => update({ logo: l ?? undefined })}
-      trigger={(open) => (
-        <CellButton state={logo ? "set" : "optional"} icon="plus" onClick={open} label={logo ? `Logo for ${p.name}: ${logo.label}, printed in ${printColourName(logo.colour)}. Change` : `Add logo or motif to ${p.name}`}>
-          {logo ? (
-            <>
-              <LogoThumb logo={logo} />
-              <Value primary={logo.label} secondary={printColourName(logo.colour)} />
-            </>
-          ) : (
-            "Add logo / motif"
-          )}
-        </CellButton>
-      )}
-    />
+    <div className="min-w-0">
+      <LogoMotifDialog
+        productName={p.name}
+        applied={logo}
+        onApply={(l) => update({ logo: l ?? undefined })}
+        trigger={(open) => (
+          <CellButton state={logo ? "set" : "optional"} icon="plus" onClick={open} label={logo ? `Logo for ${p.name}: ${logo.label}, printed in ${printColourName(logo.colour)}. Change` : `Add logo or motif to ${p.name}`}>
+            {logo ? (
+              <>
+                <LogoThumb logo={logo} />
+                <Value primary={logo.label} />
+              </>
+            ) : (
+              "Add logo / motif"
+            )}
+          </CellButton>
+        )}
+      />
+      {logo ? <Note>{`Print: ${printColourName(logo.colour)}`}</Note> : null}
+    </div>
   );
 }
 
@@ -170,48 +205,54 @@ export function TextsCell({ line, update }: { line: QuickLine; update: Update })
   const draftCount = draft.split("\n").filter((t) => t.trim()).length;
   const willFollow = draftCount > 0 && (line.quantityFromTexts || line.texts.length === 0);
   return (
-    <Dialog
-      title={`Texts for ${p.name}`}
-      description="Printed on the ribbon tail. Enter one text per rosette, for example a class name or a placing."
-      trigger={(open) => (
-        <CellButton
-          state={count ? "set" : "optional"}
-          icon="plus"
-          label={count ? `Texts for ${p.name}: ${plural(count, "text")} added. Change` : `Add texts to ${p.name}`}
-          onClick={() => {
-            setDraft(line.texts.join("\n"));
-            open();
-          }}
-        >
-          {count ? <Value primary={`${plural(count, "text")} added`} secondary={line.texts[0]} /> : "Add texts"}
-        </CellButton>
-      )}
-      footer={(close) => (
-        <>
-          <Button variant="outline" onClick={close}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
+    <div className="min-w-0">
+      <Dialog
+        title={`Texts for ${p.name}`}
+        description="Printed on the ribbon tail. Enter one text per rosette, for example a class name or a placing."
+        trigger={(open) => (
+          <CellButton
+            state={count ? "set" : "optional"}
+            icon="plus"
+            label={count ? `Texts for ${p.name}: ${plural(count, "text")} added. Change` : `Add texts to ${p.name}`}
             onClick={() => {
-              const texts = draft.split("\n").map((t) => t.trim()).filter(Boolean);
-              update({ texts, quantityFromTexts: texts.length > 0 && willFollow, ...(willFollow ? { quantity: texts.length } : {}) });
-              close();
+              setDraft(line.texts.join("\n"));
+              open();
             }}
           >
-            Save texts
-          </Button>
-        </>
-      )}
-    >
-      <Field
-        id={id}
-        label="Texts, one per line"
-        help={`${plural(draftCount, "text")}. ${willFollow ? `The quantity will be set to ${draftCount}.` : `The quantity stays at ${line.quantity}, as you set it.`}`}
+            {count ? <Value primary={`${plural(count, "text")} added`} /> : "Add texts"}
+          </CellButton>
+        )}
+        footer={(close) => (
+          <>
+            <Button variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const texts = draft
+                  .split("\n")
+                  .map((t) => t.trim())
+                  .filter(Boolean);
+                update({
+                  texts,
+                  quantityFromTexts: texts.length > 0 && willFollow,
+                  ...(willFollow ? { quantity: texts.length } : {}),
+                });
+                close();
+              }}
+            >
+              Save texts
+            </Button>
+          </>
+        )}
       >
-        <Textarea id={id} rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={"Class 1 – Novice\nClass 2 – Elementary"} />
-      </Field>
-    </Dialog>
+        <Field id={id} label="Texts, one per line" help={`${plural(draftCount, "text")}. ${willFollow ? `The quantity will be set to ${draftCount}.` : `The quantity stays at ${line.quantity}, as you set it.`}`}>
+          <Textarea id={id} rows={8} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={"Class 1 – Novice\nClass 2 – Elementary"} />
+        </Field>
+      </Dialog>
+      {count ? <Note>{line.texts.slice(0, 2).join(", ") + (count > 2 ? ", …" : "")}</Note> : null}
+    </div>
   );
 }
 
@@ -222,35 +263,38 @@ export function ExtrasCell({ line, update }: { line: QuickLine; update: Update }
   const extras = extrasOf(line);
   const primary = extras.length === 1 ? extras[0]! : plural(extras.length, "extra") + " selected";
   return (
-    <Dialog
-      title={`Extras for ${p.name}`}
-      trigger={(open) => (
-        <CellButton state={extras.length ? "set" : "optional"} icon="plus" onClick={open} label={extras.length ? `Extras for ${p.name}: ${extras.join(", ")}. Change` : `Add extras to ${p.name}`}>
-          {extras.length ? <Value primary={primary} secondary={extras.length > 1 ? extras.join(" · ") : undefined} /> : "Add extras"}
-        </CellButton>
-      )}
-      footer={DoneFooter}
-    >
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field id={`${id}-tassel`} label="Tassel">
-          <Select id={`${id}-tassel`} value={line.tassel} onChange={(e) => update({ tassel: e.target.value as QuickLine["tassel"] })}>
-            {TASSELS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id={`${id}-cut`} label="Ribbon cut" help="V-cut is standard.">
-          <Select id={`${id}-cut`} value={line.cut} onChange={(e) => update({ cut: e.target.value as QuickLine["cut"] })}>
-            {CUTS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-    </Dialog>
+    <div className="min-w-0">
+      <Dialog
+        title={`Extras for ${p.name}`}
+        trigger={(open) => (
+          <CellButton state={extras.length ? "set" : "optional"} icon="plus" onClick={open} label={extras.length ? `Extras for ${p.name}: ${extras.join(", ")}. Change` : `Add extras to ${p.name}`}>
+            {extras.length ? <Value primary={primary} /> : "Add extras"}
+          </CellButton>
+        )}
+        footer={DoneFooter}
+      >
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id={`${id}-tassel`} label="Tassel">
+            <Select id={`${id}-tassel`} value={line.tassel} onChange={(e) => update({ tassel: e.target.value as QuickLine["tassel"] })}>
+              {TASSELS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id={`${id}-cut`} label="Ribbon cut" help="V-cut is standard.">
+            <Select id={`${id}-cut`} value={line.cut} onChange={(e) => update({ cut: e.target.value as QuickLine["cut"] })}>
+              {CUTS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </Dialog>
+      {extras.length > 1 ? <Note>{extras.join(" · ")}</Note> : null}
+    </div>
   );
 }

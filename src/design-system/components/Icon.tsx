@@ -52,6 +52,7 @@ const SYMBOLS = {
   undo: "undo",
   more: "more_vert",
   copy: "content_copy",
+  lock: "lock",
   eye: "visibility",
   "eye-off": "visibility_off",
   groups: "groups",

@@ -18,22 +18,31 @@ import { CUTS, TASSELS, catalogue, duplicateLine, isOrderable, newLine, plural, 
 
 /**
  * Desktop columns (from 1280px): product, colours, logo/motif, texts, extras, quantity, subtotal, actions.
- * Product, colours and logo get the extra width; quantity and subtotal stay compact. Below 1280px each item is a card.
+ * Product gets the most room so names stay on one line where they can; the optional columns share the rest evenly.
+ * Quantity is exactly the stepper's width. Below 1280px each item is a card.
  */
-const COLS =
-  "xl:grid-cols-[minmax(12rem,1.3fr)_minmax(10.5rem,1.25fr)_minmax(10rem,1.1fr)_minmax(8.75rem,0.95fr)_minmax(8.75rem,0.95fr)_9rem_minmax(5.5rem,0.6fr)_2.75rem]";
+const COLS = "xl:grid-cols-[minmax(12.5rem,1.3fr)_minmax(10rem,1.05fr)_minmax(10.25rem,1.1fr)_minmax(7.75rem,0.85fr)_minmax(7.75rem,0.85fr)_9.25rem_minmax(5.5rem,0.55fr)_2.75rem]";
 
 const SEARCH_ID = "quickorder-search";
 const focusSearch = () => {
   const el = document.getElementById(SEARCH_ID);
-  el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  el?.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "center",
+  });
   el?.focus({ preventScroll: true });
 };
 
 const artFor = (p: StockProductDetail, line?: QuickLine): RosetteArtSpec => {
   const v = p.variants.find((x) => x.id === line?.variantId) ?? p.variants[0]!;
   const c = p.centreColours.find((x) => x.id === line?.centreId);
-  return { shape: p.art?.shape ?? "classic", rings: v.rings, tails: [v.rings[0], v.rings[1], v.rings[0]], centre: c?.ribbon ?? v.previewCentre, centreLabel: p.art?.centreLabel };
+  return {
+    shape: p.art?.shape ?? "classic",
+    rings: v.rings,
+    tails: [v.rings[0], v.rings[1], v.rings[0]],
+    centre: c?.ribbon ?? v.previewCentre,
+    centreLabel: p.art?.centreLabel,
+  };
 };
 
 /** Short stable hash, so items with the same configuration merge in the cart and any difference stays a separate line. */
@@ -70,13 +79,28 @@ function toCartLine(line: QuickLine): CartLine {
       minQuantity: p.rules.quantity.min,
       maxQuantity: p.rules.quantity.max,
     },
-    configuration: { productId: p.id, variantId: v.id, variantName: v.name, centreColourId: c?.id, centreColourName: c?.name, sku: p.articleNumber },
+    configuration: {
+      productId: p.id,
+      variantId: v.id,
+      variantName: v.name,
+      centreColourId: c?.id,
+      centreColourName: c?.name,
+      sku: p.articleNumber,
+    },
   };
 }
 
 /** PROTOTYPE first visit only: one finished and one unfinished item, so both states can be reviewed. */
 function seedLines(): QuickLine[] {
-  const a = { ...newLine(catalogue[0]!.id), variantId: "blue-yellow", centreId: "gold", texts: ["Class 1 – Novice", "Class 2 – Elementary", "Class 3 – Medium"], quantityFromTexts: true, quantity: 3, tassel: "gold" as const };
+  const a = {
+    ...newLine(catalogue[0]!.id),
+    variantId: "blue-yellow",
+    centreId: "gold",
+    texts: ["Class 1 – Novice", "Class 2 – Elementary", "Class 3 – Medium"],
+    quantityFromTexts: true,
+    quantity: 3,
+    tassel: "gold" as const,
+  };
   const b = { ...newLine(catalogue[5]!.id), quantity: 10 };
   return [a, b];
 }
@@ -148,7 +172,7 @@ function ProductSearch({ onPick }: { onPick: (p: StockProductDetail) => void }) 
 
   return (
     <div className="grid gap-2">
-      <label htmlFor={id} className="text-label text-fg">
+      <label htmlFor={id} className="sr-only">
         Add a product
       </label>
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -176,7 +200,13 @@ function ProductSearch({ onPick }: { onPick: (p: StockProductDetail) => void }) 
           />
           {loading && q ? <Spinner size="sm" label="Searching" className="absolute right-4 top-1/2 -translate-y-1/2" /> : null}
           {show ? (
-            <ul id={`${id}-list`} role="listbox" aria-label="Matching products" aria-busy={loading || undefined} className="absolute inset-x-0 top-full z-overlay mt-1 max-h-96 overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-md">
+            <ul
+              id={`${id}-list`}
+              role="listbox"
+              aria-label="Matching products"
+              aria-busy={loading || undefined}
+              className="absolute inset-x-0 top-full z-overlay mt-1 max-h-96 overflow-y-auto rounded-md border border-line bg-surface p-1.5 shadow-md"
+            >
               {loading && !results.length ? (
                 <li role="option" aria-selected={false} aria-disabled="true" className="px-3 py-3 text-body-sm text-fg-secondary">
                   Searching…
@@ -228,7 +258,7 @@ function ProductSearch({ onPick }: { onPick: (p: StockProductDetail) => void }) 
           Add product
         </Button>
       </div>
-      <p id={`${id}-hint`} className="text-body-sm text-fg-secondary">
+      <p id={`${id}-hint`} className="text-caption text-fg-secondary">
         For example: Dressage, PROTO-05
       </p>
     </div>
@@ -241,7 +271,7 @@ function ProductSearch({ onPick }: { onPick: (p: StockProductDetail) => void }) 
 function Cell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div className={cx("grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-3 sm:block", className)}>
-      <span className="pt-3.5 text-label text-fg-secondary sm:mb-1.5 sm:block sm:pt-0 xl:sr-only">{label}</span>
+      <span className="pt-3 text-label text-fg-secondary sm:mb-1.5 sm:block sm:pt-0 xl:sr-only">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -252,19 +282,26 @@ function QuantityCell({ line, update, showErrors }: { line: QuickLine; update: (
   const p = productOf(line);
   const { min, max } = p.rules.quantity;
   const bad = line.quantity < min || line.quantity > max;
+  /* Calculated: the same footprint as the stepper (44 + 56 + 44px), so the numbers line up down the column, but flat,
+     with a lock where the minus button would be. */
   if (line.quantityFromTexts)
     return (
-      <div className="grid justify-items-start gap-1 xl:justify-items-stretch">
+      <div className="grid justify-items-start gap-1.5">
         <span className="text-label text-fg-secondary xl:sr-only">Quantity</span>
-        <output aria-label={`Quantity ${line.quantity}, based on added texts`} className="ds-numeric flex h-11 w-36 items-center justify-center rounded-input border border-line bg-surface-alt text-body font-semibold text-fg">
-          {line.quantity}
+        <output aria-label={`Quantity ${line.quantity}, calculated from texts`} className="ds-numeric inline-flex h-11 items-stretch overflow-hidden rounded-input border border-line bg-surface-alt text-body font-semibold text-fg">
+          <span className="grid w-11 place-items-center text-fg-secondary" aria-hidden="true">
+            <Icon name="lock" size={16} />
+          </span>
+          <span className="grid w-14 place-items-center">{line.quantity}</span>
+          <span className="w-11" aria-hidden="true" />
         </output>
-        <span className="text-caption text-fg-secondary">
-          Based on added texts.{" "}
+        <p className="text-caption leading-snug text-fg-secondary">
+          Calculated from texts
+          <br />
           <button type="button" onClick={() => update({ quantityFromTexts: false })} className="font-semibold text-fg-link underline underline-offset-2 hover:no-underline">
             Set manually
           </button>
-        </span>
+        </p>
       </div>
     );
   return (
@@ -285,7 +322,12 @@ function LineRow({ line, showErrors, update, duplicate, remove }: { line: QuickL
       label={`Actions for ${p.name}`}
       actions={[
         { label: "Duplicate item", icon: "copy", onSelect: duplicate },
-        { label: "Remove item", icon: "trash", onSelect: remove, destructive: true },
+        {
+          label: "Remove item",
+          icon: "trash",
+          onSelect: remove,
+          destructive: true,
+        },
       ]}
     />
   );
@@ -294,21 +336,22 @@ function LineRow({ line, showErrors, update, duplicate, remove }: { line: QuickL
       id={`item-${line.key}`}
       aria-label={p.name}
       className={cx(
-        "grid scroll-mt-48 gap-4 border-b border-line px-4 py-5 transition-colors duration-fast last:border-b-0 sm:px-6 xl:items-start xl:px-5 xl:gap-x-3 xl:gap-y-0 xl:hover:bg-surface-alt xl:focus-within:bg-surface-alt",
+        "grid scroll-mt-48 gap-4 border-b border-line px-4 py-5 transition-colors duration-fast last:border-b-0 sm:px-6 xl:items-start xl:gap-x-3 xl:gap-y-0 xl:px-5 xl:py-4 xl:hover:bg-surface-alt xl:focus-within:bg-surface-alt",
         COLS,
         flagged && "shadow-[inset_3px_0_0_rgb(var(--ds-color-status-error))]",
       )}
     >
       {/* Product: name first, article number and unit price quieter. The picture follows the chosen colours. */}
+      {/* The 56px picture is centred on the 44px control line (-6px), so it lines up with the controls beside it. */}
       <div className="flex min-w-0 items-start gap-3">
-        <a href={`${BASE}${p.href}`} tabIndex={-1} aria-hidden="true" className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-md bg-surface-sunken p-1">
+        <a href={`${BASE}${p.href}`} tabIndex={-1} aria-hidden="true" className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-md bg-surface-sunken p-1 xl:-mt-1.5">
           <RosetteArt spec={artFor(p, line)} className="h-full w-auto" />
         </a>
-        <div className="min-w-0 flex-1 pt-0.5">
+        <div className="min-w-0 flex-1">
           <a href={`${BASE}${p.href}`} className="text-body font-semibold leading-snug text-fg no-underline hover:underline">
             {p.name}
           </a>
-          <p className="ds-numeric mt-0.5 text-body-sm text-fg-secondary">Art. no. {p.articleNumber}</p>
+          <p className="ds-numeric mt-0.5 text-caption text-fg-secondary">Art. no. {p.articleNumber}</p>
           <p className="ds-numeric text-body-sm text-fg">{formatMoney(priceOf(p))} / piece</p>
           {unavailable ? <CellError id={`unavail-${line.key}`}>This product is currently unavailable.</CellError> : null}
         </div>
@@ -332,13 +375,13 @@ function LineRow({ line, showErrors, update, duplicate, remove }: { line: QuickL
 
       <div className="flex items-start justify-between gap-4 border-t border-line pt-4 xl:contents">
         <QuantityCell line={line} update={update} showErrors={showErrors} />
-        <div className="text-right xl:pt-2.5">
+        <div className="text-right xl:flex xl:h-11 xl:items-center xl:justify-end">
           <span className="block text-label text-fg-secondary xl:sr-only">Subtotal</span>
           <span className="ds-numeric mt-1 block text-body font-bold text-fg xl:mt-0">{formatMoney(lineTotal(priceOf(p), line.quantity))}</span>
         </div>
       </div>
 
-      <div className="hidden justify-end xl:flex xl:pt-0.5">{menu}</div>
+      <div className="hidden justify-end xl:flex">{menu}</div>
     </li>
   );
 }
@@ -363,12 +406,34 @@ function OrderSummary({ items, pieces, subtotal, busy, onSubmit }: { items: numb
     return () => io.disconnect();
   }, []);
 
+  /* Keep the help launcher just above the bar whenever the bar is where the launcher would sit (the bottom 72px of the
+     screen), stuck or settling into place, so it never covers "Add all to cart". */
   useEffect(() => {
     const root = document.documentElement.style;
-    if (stuck && bar.current) root.setProperty("--ds-bottom-bar", `${bar.current.offsetHeight + 12}px`);
-    else root.setProperty("--ds-bottom-bar", "0px");
-    return () => root.setProperty("--ds-bottom-bar", "0px");
-  }, [stuck]);
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      const r = bar.current?.getBoundingClientRect();
+      const h = window.innerHeight;
+      const lift = r && r.top < h && r.bottom > h - 72 ? Math.round(h - r.top + 12) : 0;
+      root.setProperty("--ds-bottom-bar", `${lift}px`);
+    };
+    const queue = () => (frame ||= requestAnimationFrame(place));
+    place();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    /* The bar also moves without a scroll when the page above it changes height (an alert, an added or removed item). */
+    const ro = new ResizeObserver(queue);
+    ro.observe(document.body);
+    if (bar.current) ro.observe(bar.current);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+      root.setProperty("--ds-bottom-bar", "0px");
+    };
+  }, []);
 
   return (
     <>
@@ -376,18 +441,19 @@ function OrderSummary({ items, pieces, subtotal, busy, onSubmit }: { items: numb
         <section
           aria-labelledby="order-summary-title"
           className={cx(
-            "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3 sm:gap-x-8 transition-shadow duration-base sm:px-6 sm:py-4",
+            "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3 transition-shadow duration-base sm:flex-nowrap sm:gap-x-8 sm:px-6 sm:py-4",
             stuck ? "shadow-lg" : "shadow-xs",
           )}
         >
           <h2 id="order-summary-title" className="sr-only">
             Order summary
           </h2>
+          {/* Left: what is in the order, then the amount. Right: the one action and what happens next. */}
           <div className="min-w-0">
             <p className="ds-numeric text-caption text-fg-secondary sm:text-body-sm">
               {plural(items, "item")} · {plural(pieces, "piece")}
             </p>
-            <p className="flex flex-wrap items-baseline gap-x-2">
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
               <span className="text-body-sm text-fg-secondary max-sm:sr-only">Subtotal excl. VAT</span>
               <span className="ds-numeric text-h5 text-fg sm:text-h3" aria-live="polite">
                 {formatMoney({ amount: subtotal, currency: "SEK" })}
@@ -397,10 +463,12 @@ function OrderSummary({ items, pieces, subtotal, busy, onSubmit }: { items: numb
               </span>
             </p>
           </div>
-          <Button variant="accent" size="lg" iconStart="bag" loading={busy} onClick={onSubmit} className="flex-none sm:min-w-[15rem]">
-            Add all to cart
-          </Button>
-          <p className={cx("basis-full text-caption text-fg-secondary sm:-mt-2 sm:text-right", stuck && "max-sm:hidden")}>Review your order in the shopping cart before checkout.</p>
+          <div className="flex flex-none flex-col items-end gap-1.5 max-sm:contents">
+            <Button variant="accent" size="lg" iconStart="bag" loading={busy} onClick={onSubmit} className="flex-none sm:min-w-[15rem]">
+              Add all to cart
+            </Button>
+            <p className={cx("text-caption text-fg-secondary max-sm:basis-full", stuck && "max-sm:hidden")}>Review your order before checkout.</p>
+          </div>
         </section>
       </div>
       <div ref={sentinel} aria-hidden="true" className="h-px" />
@@ -485,10 +553,16 @@ export function QuickOrderPage() {
     const invalid = lines!.filter((l) => problemsOf(l).length > 0);
     if (invalid.length) {
       setShowErrors(true);
-      setNotice({ title: "Some items need attention", body: `${plural(invalid.length, "item")} ${invalid.length === 1 ? "is" : "are"} missing a required choice. ${invalid.length === 1 ? "It is" : "They are"} marked in the list.` });
+      setNotice({
+        title: "Some items need attention",
+        body: `${plural(invalid.length, "item")} ${invalid.length === 1 ? "is" : "are"} missing a required choice. ${invalid.length === 1 ? "It is" : "They are"} marked in the list.`,
+      });
       const first = invalid[0]!;
       const row = document.getElementById(`item-${first.key}`);
-      row?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+      row?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
       const firstProblem = problemsOf(first)[0];
       const target = firstProblem === "colours" || firstProblem === "centre" ? document.getElementById(`colours-${first.key}`) : row?.querySelector<HTMLElement>("input, button");
       target?.focus({ preventScroll: true });
@@ -528,14 +602,13 @@ export function QuickOrderPage() {
       </p>
 
       <section aria-labelledby="order-items-title" className="rounded-lg border border-line bg-surface">
-        <header className="flex items-baseline justify-between gap-4 px-4 pb-1 pt-5 sm:px-6">
-          <h2 id="order-items-title" className="text-h4">
-            Order items
-          </h2>
-          <span className="ds-numeric text-body-sm text-fg-secondary">{plural(lines.length, "item")}</span>
-        </header>
-
-        <div className="border-b border-line px-4 pb-5 pt-3 sm:px-6">
+        <div className="grid gap-3 border-b border-line px-4 pb-4 pt-5 sm:px-6 xl:px-5">
+          <header className="flex items-baseline justify-between gap-4">
+            <h2 id="order-items-title" className="text-h4">
+              Order items
+            </h2>
+            <span className="ds-numeric text-body-sm text-fg-secondary">{plural(lines.length, "item")}</span>
+          </header>
           <ProductSearch onPick={add} />
         </div>
 
@@ -556,14 +629,14 @@ export function QuickOrderPage() {
                 <LineRow key={l.key} line={l} showErrors={showErrors} update={update(l.key)} duplicate={() => duplicate(i)} remove={() => remove(i)} />
               ))}
             </ul>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line px-4 py-3 sm:px-6 xl:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line px-4 py-3 sm:px-6 xl:px-5">
               <Button variant="text" iconStart="plus" onClick={focusSearch}>
                 Add another product
               </Button>
               <Dialog
                 title="Clear all items?"
                 trigger={(open) => (
-                  <Button variant="text" iconStart="trash" onClick={open} disabled={busy} className="!text-fg-secondary hover:!text-status-error">
+                  <Button variant="text" iconStart="trash" onClick={open} disabled={busy} className="!font-normal !text-status-error">
                     Clear all
                   </Button>
                 )}
