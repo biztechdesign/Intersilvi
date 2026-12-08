@@ -97,11 +97,16 @@ export function Dialog({ title, description, trigger, children, footer, variant 
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descId = useId();
-  const open = useCallback(() => ref.current?.showModal(), []);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  /* Focus lands on the content, not the close button, so no focus ring shows until the customer tabs to it. */
+  const open = useCallback(() => {
+    ref.current?.showModal();
+    bodyRef.current?.focus();
+  }, []);
   const close = useCallback(() => ref.current?.close(), []);
   const drawer = variant === "drawer";
   useEffect(() => {
-    if (openOnMount && ref.current && !ref.current.open) ref.current.showModal();
+    if (openOnMount && ref.current && !ref.current.open) open();
     if (!openOnMount) return;
     /* A dialog the flow opens itself also locks page scroll while it is up. */
     const prev = document.body.style.overflow;
@@ -109,7 +114,7 @@ export function Dialog({ title, description, trigger, children, footer, variant 
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [openOnMount]);
+  }, [openOnMount, open]);
   return (
     <>
       {trigger(open)}
@@ -134,7 +139,7 @@ export function Dialog({ title, description, trigger, children, footer, variant 
         )}
       >
         <div className="flex h-full max-h-[inherit] flex-col">
-          <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+          <header className={cx("flex justify-between gap-4 border-b border-line px-6 py-4", description ? "items-start" : "items-center")}>
             <div>
               <h2 id={titleId} className="text-h4">
                 {title}
@@ -145,9 +150,9 @@ export function Dialog({ title, description, trigger, children, footer, variant 
                 </p>
               ) : null}
             </div>
-            {dismissible ? <IconButton icon="close" label="Close" onClick={close} className="-mr-2 -mt-1" /> : null}
+            {dismissible ? <IconButton icon="close" label="Close" size="sm" onClick={close} className={cx("-my-1.5 -mr-2", description && "mt-0")} /> : null}
           </header>
-          <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+          <div ref={bodyRef} tabIndex={-1} className="flex-1 overflow-y-auto px-6 py-5 focus:outline-none">{children}</div>
           {footer ? <footer className="flex flex-wrap justify-end gap-3 border-t border-line px-6 py-4">{footer(close)}</footer> : null}
         </div>
       </dialog>
