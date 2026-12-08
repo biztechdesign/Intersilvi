@@ -140,8 +140,8 @@ const reviewStep = (noun: string): StepDef => ({
   label: "Review and create",
   hint: "Check your information",
   kind: "review",
-  title: `Review and create ${noun}`,
-  intro: "Please check that the information is correct before you create your account.",
+  title: "Review your details",
+  intro: `Please check that the information is correct before you create your ${noun}.`,
 });
 
 function organisationFlow(type: "company" | "association", Label: string, noun: string, icon: IconName, example: string): FlowDef {

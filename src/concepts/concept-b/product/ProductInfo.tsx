@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Accordion, Icon, Panel, SpecList, Tabs, type IconName } from "@/design-system";
+import { Accordion, Icon, Panel, SpecList, Tabs } from "@/design-system";
 import { printColours } from "@/lib/cart/motifs";
 import type { LogoSource } from "@/lib/cart/types";
 import type { StockProductDetail } from "@/lib/product/types";
@@ -50,63 +50,22 @@ export function LogoGuidance({ product }: { product: StockProductDetail }) {
   );
 }
 
-function Fact({ icon, label, children, className, highlight }: { icon: IconName; label: string; children: ReactNode; className?: string; highlight?: boolean }) {
-  return (
-    <div className={`flex min-w-0 items-center gap-3 px-5 py-4 ${highlight ? "bg-status-warning-surface" : "bg-surface"} ${className ?? ""}`}>
-      <Icon name={icon} size={24} className="flex-none text-fg-secondary" />
-      <div className="min-w-0">
-        <dt className="text-label text-fg-secondary">{label}</dt>
-        <dd className="m-0 mt-0.5 text-body-sm font-semibold text-fg">{children}</dd>
-      </div>
-    </div>
-  );
-}
-
-/** Specifications and production: the facts a buyer checks first, as one divided grid. Everything else is in the Specifications tab. */
-export function ProductionFacts({ product }: { product: StockProductDetail }) {
-  const production = product.availability?.productionTime ?? {
-    status: "unconfirmed" as const,
-    value: "7 working days",
-    note: "Stock lead time from the homepage content; not yet confirmed per product.",
-  };
-  const madeToOrder = { status: "unconfirmed" as const, value: "Produced after your order", note: "Not yet confirmed for stock rosettes." };
-  return (
-    <section aria-labelledby="facts-title">
-      <h2 id="facts-title" className="sr-only">
-        Specifications and production
-      </h2>
-      <dl className="m-0 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-        <Fact icon="diameter" label="Diameter">
-          <span className="ds-numeric">Ø {product.diameterCm} cm</span>
-        </Fact>
-        <Fact icon="length" label="Total length">
-          <span className="ds-numeric">{product.lengthCm} cm</span>
-        </Fact>
-        <Fact icon="bookmark" label="Ribbon length">
-          {product.ribbonLength ? <PendingFact fact={product.ribbonLength} /> : "–"}
-        </Fact>
-        <Fact icon="widths" label="Ribbon widths">
-          {product.ribbonWidths ? <PendingFact fact={product.ribbonWidths} /> : "–"}
-        </Fact>
-        <Fact icon="barcode" label="Article number">
-          <span className="ds-numeric">{product.articleNumber}</span>
-        </Fact>
-        <Fact icon="box" label="Made to order">
-          <PendingFact fact={madeToOrder} />
-        </Fact>
-        <div className="flex min-w-0 items-center gap-4 bg-status-warning-surface px-5 py-4 sm:col-span-2">
-          <Icon name="calendar" size={32} className="flex-none text-fg" />
-          <div className="min-w-0">
-            <dt className="text-label text-fg-secondary">Production time</dt>
-            <dd className="m-0 mt-0.5 text-h4 text-fg">
-              <PendingFact fact={production} />
-            </dd>
-            <p className="text-body-sm text-fg-secondary">Monday–Friday, weekends excluded</p>
-          </div>
-        </div>
-      </dl>
-    </section>
-  );
+/**
+ * The Specifications tab: the ONE complete list of the product's facts (nothing above the tabs repeats it). Production
+ * facts are placed after the sizes; empty values are skipped by SpecList.
+ */
+function fullSpecs(product: StockProductDetail): { label: string; value?: ReactNode }[] {
+  const production = product.availability?.productionTime ?? { status: "unconfirmed" as const, value: "7 working days", note: "Stock lead time from the homepage content; not yet confirmed per product." };
+  const extra = [
+    { label: "Ribbon length", value: product.ribbonLength ? <PendingFact fact={product.ribbonLength} /> : undefined },
+    { label: "Ribbon widths", value: product.ribbonWidths ? <PendingFact fact={product.ribbonWidths} /> : undefined },
+    { label: "Made to order", value: "Produced after your order" },
+    { label: "Production time", value: <><PendingFact fact={production} /> (Monday–Friday)</> },
+  ];
+  const at = product.specs.findIndex((s) => s.label === "Total length");
+  const list: { label: string; value?: ReactNode }[] = [...product.specs];
+  list.splice(at < 0 ? list.length : at + 1, 0, ...extra);
+  return list;
 }
 
 /** Product information, Delivery, Logo and Specifications: tabs from 768px, an accordion on phones (RESPONSIVE-GUIDELINES). */
@@ -157,7 +116,7 @@ export function InfoTabs({ product }: { product: StockProductDetail }) {
           },
         ]
       : []),
-    { id: "specifications", label: "Specifications", content: <SpecList items={product.specs} className="max-w-body !border-t-0" /> },
+    { id: "specifications", label: "Specifications", content: <SpecList items={fullSpecs(product)} className="max-w-body !border-t-0" /> },
   ];
   return (
     <section aria-labelledby="info-title">

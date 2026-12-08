@@ -13,6 +13,8 @@ interface RosetteArtProps {
   /** Accessible description. Omit when decorative (the art is then hidden from assistive tech). */
   label?: string;
   className?: string;
+  /** "head" frames only the pleated rings and centre (no tails), for small swatches. Default: the whole rosette. */
+  crop?: "full" | "head";
 }
 
 const CX = 100;
@@ -78,7 +80,7 @@ function tailPoints(w: number, len: number): string {
   return `${x0},${top} ${x1},${top} ${x1},${bottom} ${CX},${bottom - notch} ${x0},${bottom}`;
 }
 
-export function RosetteArt({ spec, label, className }: RosetteArtProps) {
+export function RosetteArt({ spec, label, className, crop = "full" }: RosetteArtProps) {
   const uid = useId().replace(/:/g, "");
   const shape = SHAPES[spec.shape];
   const tailCount = spec.tails.length;
@@ -92,7 +94,7 @@ export function RosetteArt({ spec, label, className }: RosetteArtProps) {
   return (
     <svg
       className={className}
-      viewBox="0 0 200 300"
+      viewBox={crop === "head" ? "16 12 168 168" : "0 0 200 300"}
       role={decorative ? undefined : "img"}
       aria-hidden={decorative ? true : undefined}
       aria-label={decorative ? undefined : describe}

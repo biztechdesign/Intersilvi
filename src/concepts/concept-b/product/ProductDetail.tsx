@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Alert, Breadcrumbs, Button, ButtonLink, Price, QuantityStepper, Skeleton, StateMessage, StockStatus, useToast } from "@/design-system";
+import { Alert, Breadcrumbs, Button, ButtonLink, Icon, Price, QuantityStepper, Skeleton, StateMessage, StockStatus, useToast } from "@/design-system";
 import { cartAdapter } from "@/lib/cart/adapter";
 import type { CartLine } from "@/lib/cart/types";
 import type { RosetteArtSpec } from "@/lib/commerce/types";
@@ -15,7 +15,7 @@ import { BASE, HOME } from "../base";
 import { PendingFact } from "../components/PendingFact";
 import { CentrePicker, VariantPicker } from "./OptionPickers";
 import { ProductMedia } from "./ProductMedia";
-import { InfoTabs, LogoGuidance, ProductionFacts } from "./ProductInfo";
+import { InfoTabs, LogoGuidance } from "./ProductInfo";
 import { RelatedProducts } from "./RelatedProducts";
 
 const LISTING = `${BASE}/horse-rosettes`;
@@ -186,7 +186,9 @@ function ProductView({ page, designParam, failAdd }: { page: ProductPage; design
                 </p>
               ) : null}
               <p className="max-w-body text-body text-fg-secondary">{product.shortDescription}</p>
-              <p className="ds-numeric text-body-sm text-fg-muted">Item no: {(rules.variantChangesSku && variant?.sku) || product.articleNumber}</p>
+              <p className="ds-numeric text-body-sm text-fg-muted">
+                Ø {product.diameterCm} cm · Length {product.lengthCm} cm · Item no: {(rules.variantChangesSku && variant?.sku) || product.articleNumber}
+              </p>
             </div>
 
             <div className="grid gap-1">
@@ -210,7 +212,14 @@ function ProductView({ page, designParam, failAdd }: { page: ProductPage; design
                   detail={product.availability.productionTime ? <PendingFact fact={product.availability.productionTime} /> : undefined}
                   className="mt-2"
                 />
-              ) : null}
+              ) : (
+                <p className="mt-2 flex items-center gap-2 text-body-sm text-fg-secondary">
+                  <Icon name="calendar" size={18} className="flex-none text-fg" />
+                  <span>
+                    <span className="font-semibold text-fg">Production time: 7 working days</span> (Monday–Friday)
+                  </span>
+                </p>
+              )}
             </div>
 
             {!product.purchasable ? (
@@ -221,6 +230,7 @@ function ProductView({ page, designParam, failAdd }: { page: ProductPage; design
 
             <VariantPicker
               variants={product.variants}
+              shape={product.art?.shape}
               value={variantId}
               mode={rules.variantMode}
               onChange={(id) => {
@@ -296,7 +306,6 @@ function ProductView({ page, designParam, failAdd }: { page: ProductPage; design
         </div>
       </div>
 
-      <ProductionFacts product={product} />
       <InfoTabs product={product} />
       <RelatedProducts products={related} onAdded={(name, design) => toast.show({ title: "Added to cart", body: `${name}, ${design}. Prototype cart: kept in this browser tab only.` })} />
       {toast.node}

@@ -8,6 +8,7 @@ import {
   IconBadge,
   RegistrationHelp,
 } from "@/concepts/concept-b/registration/parts";
+import { RegisterGuide } from "@/concepts/concept-b/registration/RegisterGuide";
 
 export const metadata: Metadata = { title: "Create an account" };
 
@@ -38,6 +39,9 @@ export default function RegisterPage() {
               Sign in
             </Link>
           </p>
+          <div className="text-body-sm">
+            <RegisterGuide />
+          </div>
         </div>
       </div>
 

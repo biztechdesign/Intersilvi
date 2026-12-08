@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { SwatchGroup, cx } from "@/design-system";
 import { ribbonHex } from "@/lib/commerce/mock/ribbons";
+import { RosetteSwatch } from "@/components/art/RosetteSwatch";
+import type { RosetteShape } from "@/lib/commerce/types";
 import type { CentreColour, ProductVariant } from "@/lib/product/types";
 
 const tileClass =
@@ -10,21 +12,17 @@ const tileClass =
 const tileSelected = "border-selected bg-selected-surface font-semibold shadow-[0_0_0_1px_rgb(var(--ds-color-selected))]";
 const tileIdle = "border-line bg-surface";
 
-function ComboDisc({ v }: { v: ProductVariant }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="block h-10 w-10 flex-none rounded-full shadow-[inset_0_0_0_1px_rgb(var(--ds-color-line-strong))]"
-      style={{ background: `linear-gradient(135deg, ${ribbonHex(v.rings[0])} 50%, ${ribbonHex(v.rings[1])} 50%)` }}
-    />
-  );
+/** The variant as a rosette picture (its ring colours on the product's own shape), not a plain colour disc. */
+function ComboDisc({ v, shape }: { v: ProductVariant; shape: RosetteShape }) {
+  const [a, b] = v.rings;
+  return <RosetteSwatch spec={{ shape, rings: [a, b], tails: [a, b, a], centre: v.previewCentre }} className="h-12 w-12" />;
 }
 
 /**
  * Ribbon colour combinations as tiles. In "variant" mode they are a native radio group (arrow keys move the choice);
  * in "separate-product" mode each tile links to its own product page. Every tile names its colours in text.
  */
-export function VariantPicker({ variants, value, onChange, mode }: { variants: ProductVariant[]; value: string; onChange: (id: string) => void; mode: "variant" | "separate-product" }) {
+export function VariantPicker({ variants, value, onChange, mode, shape = "classic" }: { variants: ProductVariant[]; value: string; onChange: (id: string) => void; mode: "variant" | "separate-product"; shape?: RosetteShape }) {
   const selected = variants.find((v) => v.id === value);
   const legend = (
     <>
@@ -39,7 +37,7 @@ export function VariantPicker({ variants, value, onChange, mode }: { variants: P
           {variants.map((v) => (
             <li key={v.id}>
               <Link href={v.href ?? "#"} aria-current={v.id === value ? "page" : undefined} className={cx(tileClass, "no-underline", v.id === value ? tileSelected : cx(tileIdle, "hover:border-line-strong"))}>
-                <ComboDisc v={v} />
+                <ComboDisc v={v} shape={shape} />
                 {v.name}
               </Link>
             </li>
@@ -65,7 +63,7 @@ export function VariantPicker({ variants, value, onChange, mode }: { variants: P
             >
               <input type="radio" name="ribbon-colours" value={v.id} checked={checked} disabled={!v.available} onChange={() => onChange(v.id)} className="sr-only" />
               <span className={cx("flex-none", !v.available && "opacity-50")}>
-                <ComboDisc v={v} />
+                <ComboDisc v={v} shape={shape} />
               </span>
               <span className="min-w-0">
                 <span className={cx("block", !v.available && "line-through")}>{v.name}</span>

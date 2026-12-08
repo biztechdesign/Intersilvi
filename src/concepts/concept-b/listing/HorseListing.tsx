@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Button, Dialog, Icon, Pagination, Select, Skeleton, StateMessage, useToast } from "@/design-system";
+import { Button, Dialog, Icon, Select, Skeleton, StateMessage, useToast } from "@/design-system";
 import { listingRepository, type Catalogue } from "@/lib/listing/repository";
-import { PAGE_SIZE, applyFilters, facetsOf, hasActiveFilters, paginate, parseQuery, sortProducts, sortOptions, toParams } from "@/lib/listing/query";
+import { PAGE_SIZE, applyFilters, facetsOf, hasActiveFilters, parseQuery, sortProducts, sortOptions, toParams } from "@/lib/listing/query";
 import type { ListingQuery } from "@/lib/listing/types";
 import { FilterFields } from "./FilterFields";
 import { ListingCard } from "./ListingCard";
 
 /**
- * Horse rosettes listing: country collections, filters, sort, grid and pagination on ONE data source.
+ * Horse rosettes listing: country collections, filters, sort, grid and "Load more" on ONE data source.
+ * "Load more" appends the next PAGE_SIZE products; the URL keeps the count (?page=n), so Back from a product page and a
+ * shared link return to the same list length.
  * The URL query holds every choice (country, category, size, price, sort, page), so the sidebar, the mobile drawer, the
  * country buttons and the filter chips cannot disagree, and a result page can be shared.
  * PROTOTYPE rule: choosing a country FILTERS this list. The final behaviour is unconfirmed (see ListingRepository).
@@ -54,7 +56,19 @@ export function HorseListing() {
 
   const facets = useMemo(() => (data ? facetsOf(data.products) : null), [data]);
   const filtered = useMemo(() => (data ? sortProducts(applyFilters(data.products, q), q.sort) : []), [data, q]);
-  const view = useMemo(() => paginate(filtered, q.page), [filtered, q.page]);
+  const shown = Math.min(filtered.length, Math.max(1, q.page) * PAGE_SIZE);
+  const view = useMemo(() => filtered.slice(0, shown), [filtered, shown]);
+  /* After "Load more", keyboard focus moves to the first new card so the user continues where the list grew. */
+  const focusFrom = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (focusFrom.current === null) return;
+    const card = listRef.current?.children[focusFrom.current]?.querySelector<HTMLAnchorElement>("h3 a");
+    if (card) {
+      card.focus({ preventScroll: true });
+      focusFrom.current = null;
+    }
+  }, [shown]);
 
   if (failed)
     return <StateMessage tone="error" title="We couldn't load the products" body="Check your connection and try again." action={<Button variant="primary" onClick={load}>Try again</Button>} />;
@@ -86,10 +100,6 @@ export function HorseListing() {
       : []),
   ];
   const clearAll = () => update({ country: undefined, categories: [], diameterMin: undefined, diameterMax: undefined, lengthMin: undefined, lengthMax: undefined, priceMin: undefined, priceMax: undefined });
-  const hrefFor = (page: number) => {
-    const qs = toParams({ ...q, page }).toString();
-    return qs ? `${pathname}?${qs}` : pathname;
-  };
   const countOnly = hasActiveFilters(q) ? chips.length : 0;
   const fields = (prefix: string) => <FilterFields q={q} facets={facets} categories={data.categories} countries={data.countries} onChange={update} idPrefix={prefix} />;
 
@@ -191,19 +201,34 @@ export function HorseListing() {
           />
         ) : (
           <>
-            <ul className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-              {view.items.map((p) => (
+            <ul ref={listRef} className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+              {view.map((p) => (
                 <li key={p.id}>
                   <ListingCard product={p} onAdded={(prod, d) => toast.show({ title: "Added to cart", body: `${prod.name}, ${d.name}. Prototype cart: kept in this browser tab only.` })} />
                 </li>
               ))}
             </ul>
-            {view.pages > 1 ? (
-              <div className="mt-10">
-                <Pagination current={view.page} total={view.pages} hrefFor={hrefFor} />
-                <p className="ds-numeric mt-3 text-center text-body-sm text-fg-muted">
-                  Showing {(view.page - 1) * PAGE_SIZE + 1}–{Math.min(view.page * PAGE_SIZE, filtered.length)} of {filtered.length}
+            {filtered.length > PAGE_SIZE ? (
+              <div className="mx-auto mt-10 grid max-w-xs justify-items-center gap-3 text-center">
+                <p className="ds-numeric text-body-sm text-fg-secondary">
+                  Showing {shown} of {filtered.length} products
                 </p>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-line" aria-hidden="true">
+                  <div className="h-full rounded-full bg-fg transition-[width] duration-base ease-standard" style={{ width: `${(shown / filtered.length) * 100}%` }} />
+                </div>
+                {shown < filtered.length ? (
+                  <Button
+                    variant="outline"
+                    size="md"
+                    className="mt-2 min-w-[12rem]"
+                    onClick={() => {
+                      focusFrom.current = shown;
+                      update({ page: Math.ceil(shown / PAGE_SIZE) + 1 });
+                    }}
+                  >
+                    Load more
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </>

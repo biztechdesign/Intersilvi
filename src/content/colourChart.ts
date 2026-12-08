@@ -11,7 +11,10 @@ export interface ChartItem {
 }
 export interface ChartSection {
   id: string;
+  /** Full heading of the category, shown above its swatches. */
   title: string;
+  /** Short name for the category list (CMS field, translated per store). Falls back to the title; long names wrap. */
+  label?: string;
   /** "photo": a ribbon photograph, filled frame. "pattern": a printed pattern, shown whole on a plain tile. */
   kind: "photo" | "pattern";
   items: ChartItem[];
@@ -22,6 +25,7 @@ const item = (name: string, file: string): ChartItem => ({ name, src: `${MEDIA}$
 export const colourChart: ChartSection[] = [
   {
     id: "rosettes",
+    label: "Award rosettes",
     title: "Colour chart for award rosettes",
     kind: "photo",
     items: [
@@ -67,6 +71,7 @@ export const colourChart: ChartSection[] = [
   },
   {
     id: "sashes",
+    label: "Horse & promotional sashes",
     title: "Colour chart for horse sashes and promotional sashes",
     kind: "photo",
     items: [
@@ -95,6 +100,7 @@ export const colourChart: ChartSection[] = [
   },
   {
     id: "patterns",
+    label: "Patterns to print",
     title: "Patterns to print on ribbons",
     kind: "pattern",
     items: [
@@ -132,6 +138,7 @@ export const colourChart: ChartSection[] = [
   },
   {
     id: "metallic",
+    label: "Metallic ribbon",
     title: "Metallic ribbon for design rosettes",
     kind: "photo",
     items: [
@@ -151,6 +158,7 @@ export const colourChart: ChartSection[] = [
   },
   {
     id: "tassels",
+    label: "Tassels",
     title: "Tassels for our design rosettes",
     kind: "photo",
     items: [

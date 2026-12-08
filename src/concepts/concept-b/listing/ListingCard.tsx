@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, ButtonLink, Price, WishlistButton, cx } from "@/design-system";
 import { RosetteArt } from "@/components/art/RosetteArt";
-import { ribbonHex } from "@/lib/commerce/mock/ribbons";
+import { RosetteSwatch } from "@/components/art/RosetteSwatch";
 import { cartAdapter } from "@/lib/cart/adapter";
 import type { CartLine } from "@/lib/cart/types";
 import type { ListingProduct, ProductDesign, ProductOption } from "@/lib/listing/types";
 
+/** Swatches shown before "+N": 3 on two-column phone grids, 4 from 640px. */
 const MAX_THUMBS = 4;
+const MOBILE_THUMBS = 3;
 /** What a listing card can choose for the customer: the design, through its swatches. */
 const PROVIDED: ProductOption[] = ["design"];
 
@@ -49,6 +51,7 @@ export function ListingCard({ product, onAdded }: { product: ListingProduct; onA
   const [error, setError] = useState<string | null>(null);
   const design = product.designs[active] ?? product.designs[0];
   const extra = product.designs.length - MAX_THUMBS;
+  const extraMobile = product.designs.length - MOBILE_THUMBS;
   const complete = product.kind === "stock" && product.requiredOptions.every((o) => PROVIDED.includes(o));
   /* Carry the chosen design to the product page so the choice is not lost. */
   const detailHref = design && product.kind === "stock" ? `${product.href}?design=${design.id}` : product.href;
@@ -85,22 +88,26 @@ export function ListingCard({ product, onAdded }: { product: ListingProduct; onA
           Ø {product.diameterCm} cm · Length {product.lengthCm} cm
         </p>
         {product.designs.length > 1 ? (
-          <div className="relative z-[2] mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`Designs for ${product.name}`}>
+          <div className="relative z-[2] mt-2.5 flex items-center gap-2" role="group" aria-label={`Designs for ${product.name}`}>
             {product.designs.slice(0, MAX_THUMBS).map((d, i) => (
               <button
                 key={d.id}
                 type="button"
                 aria-label={`Preview design: ${d.name}`}
                 aria-pressed={i === active}
+                title={d.name}
                 onClick={() => setActive(i)}
                 className={cx(
-                  "relative grid h-6 w-6 place-items-center rounded-full transition-shadow duration-fast after:absolute after:-inset-1 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                  i === active ? "shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-selected))]" : "shadow-[inset_0_0_0_1px_rgb(11_29_64/0.15)]",
+                  "relative flex-none rounded-full transition-shadow duration-fast after:absolute after:-inset-1 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                  i >= MOBILE_THUMBS && "hidden sm:block",
+                  i === active ? "shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-selected))]" : "hover:shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_3px_rgb(var(--ds-color-line-strong))]",
                 )}
-                style={{ background: `linear-gradient(135deg, ${ribbonHex(d.art.rings[0]!)} 50%, ${ribbonHex(d.art.rings[1]!)} 50%)` }}
-              />
+              >
+                <RosetteSwatch spec={d.art} className="h-8 w-8 sm:h-9 sm:w-9" />
+              </button>
             ))}
-            {extra > 0 ? <span className="ds-numeric text-caption text-fg-secondary">+{extra}</span> : null}
+            {extraMobile > 0 ? <span className="ds-numeric text-caption text-fg-secondary sm:hidden">+{extraMobile}</span> : null}
+            {extra > 0 ? <span className="ds-numeric hidden text-caption text-fg-secondary sm:inline">+{extra}</span> : null}
           </div>
         ) : null}
         <div className="mt-auto pt-3">
