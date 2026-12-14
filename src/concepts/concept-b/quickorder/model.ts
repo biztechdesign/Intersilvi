@@ -20,12 +20,15 @@ export const priceOf = (p: StockProductDetail): Money => p.price.unit ?? { amoun
 
 /* ---------- Colour & pattern per part ---------- */
 
-/** The four parts of a rosette that each take their own colour and pattern, in the order the customer sees them. */
+/**
+ * The four parts of a rosette that each take their own colour and pattern, in the order the customer sees them.
+ * `text`: the part can carry a printed text, so the popup shows a text step while it is selected.
+ */
 export const PARTS = [
-  { id: "rosette", name: "Rosette", hint: "Outer pleated ring" },
-  { id: "middle", name: "Middle layer", hint: "Inner pleated ring" },
-  { id: "centre", name: "Centre button", hint: "Disc in the middle" },
-  { id: "ribbon", name: "Ribbon", hint: "Hanging tails" },
+  { id: "rosette", name: "Rosette", hint: "Outer pleated ring", text: false },
+  { id: "middle", name: "Middle layer", hint: "Inner pleated ring", text: false },
+  { id: "centre", name: "Centre button", hint: "Disc in the middle", text: false },
+  { id: "ribbon", name: "Ribbon", hint: "Hanging tails", text: true },
 ] as const;
 export type PartId = (typeof PARTS)[number]["id"];
 
@@ -44,6 +47,12 @@ export const COLOURS = ribbonColours;
 export interface PartStyle {
   colour?: RibbonColourId;
   pattern?: RibbonPatternId;
+  /** Print colour of the pattern. Missing means a legible ink chosen from the part colour. */
+  patternInk?: RibbonColourId;
+  /** Printed text, only on parts that take text (see PARTS). */
+  text?: string;
+  /** Print colour of the text. Missing means a legible ink chosen from the part colour. */
+  textInk?: RibbonColourId;
 }
 export type Parts = Record<PartId, PartStyle>;
 
@@ -56,16 +65,28 @@ export const emptyParts = (): Parts => ({
 
 export const patternName = (id: RibbonPatternId) => PATTERNS.find((p) => p.id === id)!.name;
 
-/** "Purple · Stars", or "Not chosen". */
-export const partLabel = (s: PartStyle) => (s.colour ? [ribbonName(s.colour), s.pattern ? patternName(s.pattern) : null].filter(Boolean).join(" · ") : "Not chosen");
+/** "Purple · Stars in White · “Winner” in Gold", or "Not chosen". */
+export const partLabel = (s: PartStyle) =>
+  s.colour
+    ? [
+        ribbonName(s.colour),
+        s.pattern ? `${patternName(s.pattern)}${s.patternInk ? ` in ${ribbonName(s.patternInk)}` : ""}` : null,
+        s.text?.trim() ? `“${s.text.trim()}”${s.textInk ? ` in ${ribbonName(s.textInk)}` : ""}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "Not chosen";
 
 export const partsDone = (parts: Parts) => PARTS.every((p) => !!parts[p.id].colour);
 export const partsStarted = (parts: Parts) => PARTS.some((p) => !!parts[p.id].colour);
 
-/** The patterned parts as one short line, e.g. "Rosette: Stars · Ribbon: Stripes". */
+/** The patterned and printed parts as one short line, e.g. "Rosette: Stars · Ribbon: Stripes, “Winner”". */
 export const patternSummary = (parts: Parts) =>
-  PARTS.filter((p) => parts[p.id].pattern)
-    .map((p) => `${p.name}: ${patternName(parts[p.id].pattern!)}`)
+  PARTS.filter((p) => parts[p.id].pattern || parts[p.id].text?.trim())
+    .map((p) => {
+      const s = parts[p.id];
+      return `${p.name}: ${[s.pattern ? patternName(s.pattern) : null, s.text?.trim() ? `“${s.text.trim()}”` : null].filter(Boolean).join(", ")}`;
+    })
     .join(" · ");
 
 /** Picture of the configured rosette. Unchosen parts are white, so the customer sees what is still blank. */
@@ -83,6 +104,13 @@ export function partsArt(p: StockProductDetail, parts: Parts): RosetteArtSpec {
       centre: parts.centre.pattern,
       tails: parts.ribbon.pattern,
     },
+    patternInks: {
+      rings: p.art?.shape === "luxury" ? [parts.rosette.patternInk, parts.middle.patternInk, parts.middle.patternInk] : [parts.rosette.patternInk, parts.middle.patternInk],
+      centre: parts.centre.patternInk,
+      tails: parts.ribbon.patternInk,
+    },
+    tailText: parts.ribbon.text?.trim() || undefined,
+    tailInk: parts.ribbon.textInk,
   };
 }
 
@@ -205,7 +233,8 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export async function searchProducts(query: string, limit = 8): Promise<StockProductDetail[]> {
   await new Promise((r) => setTimeout(r, 180));
   const q = query.trim().toLowerCase();
-  if (!q) return [];
+  /* An empty query lists the whole catalogue, so the dropdown can open as soon as the field is focused. */
+  if (!q) return catalogue.slice();
   return catalogue.filter((p) => p.name.toLowerCase().includes(q) || p.articleNumber.toLowerCase().includes(q)).slice(0, limit);
 }
 

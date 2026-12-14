@@ -32,7 +32,6 @@ import {
   tasselName,
   textsTotal,
   writeOrder,
-  type Parts,
   type QuickLine,
 } from "./model";
 
@@ -83,7 +82,10 @@ function toCartLine(line: QuickLine): CartLine {
   if (line.tassel !== "none") specs.push(`Tassel: ${tasselName(line.tassel)}`);
   if (line.clasp !== "none") specs.push(`Clasp: ${claspName(line.clasp)}`);
   if (line.cut !== "standard") specs.push(`Ribbon cut: ${cutName(line.cut)}`);
-  const partsKey = PARTS.map((x) => `${line.parts[x.id].colour}/${line.parts[x.id].pattern ?? ""}`).join(",");
+  const partsKey = PARTS.map((x) => {
+    const s = line.parts[x.id];
+    return [s.colour, s.pattern ?? "", s.patternInk ?? "", s.text?.trim() ?? "", s.textInk ?? ""].join("/");
+  }).join(",");
   const key = hash([partsKey, line.texts.map((t) => `${t.text}*${t.quantity}`).join("|"), line.tassel, line.clasp, line.cut, line.logo?.label ?? "", line.logo?.colour ?? ""].join("#"));
   const variantName = PARTS.map((x) => partLabel(line.parts[x.id])).join(" / ");
   return {
@@ -151,14 +153,10 @@ function ProductSearch({ onPick }: { onPick: (p: StockProductDetail) => void }) 
   const [active, setActive] = useState(0);
   const ticket = useRef(0);
   const q = query.trim();
-  const show = open && q.length > 0;
+  /* Opens on focus: with an empty field the dropdown lists every product, typing narrows it. */
+  const show = open;
 
   useEffect(() => {
-    if (!q) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
     const t = ++ticket.current;
     setLoading(true);
     const timer = setTimeout(() => {
@@ -230,7 +228,7 @@ function ProductSearch({ onPick }: { onPick: (p: StockProductDetail) => void }) 
             onBlur={() => setOpen(false)}
             className="!pl-12 !pr-12"
           />
-          {loading && q ? <Spinner size="sm" label="Searching" className="absolute right-4 top-1/2 -translate-y-1/2" /> : null}
+          {loading && show ? <Spinner size="sm" label="Searching" className="absolute right-4 top-1/2 -translate-y-1/2" /> : null}
           {show ? (
             <ul
               id={`${id}-list`}
@@ -367,14 +365,12 @@ function QuantityCell({ line, update, showErrors }: { line: QuickLine; update: (
 function LineRow({
   line,
   index,
-  above,
   showErrors,
   update,
   remove,
 }: {
   line: QuickLine;
   index: number;
-  above?: Parts;
   showErrors: boolean;
   update: (patch: Partial<QuickLine>) => void;
   remove: () => void;
@@ -423,7 +419,7 @@ function LineRow({
 
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 xl:contents">
         <Cell label="Colours & patterns">
-          <ColoursCell line={line} above={above} update={update} showErrors={showErrors} />
+          <ColoursCell line={line} update={update} showErrors={showErrors} />
         </Cell>
         <Cell label="Logo / motif">
           <LogoCell line={line} update={update} />
@@ -596,7 +592,7 @@ export function QuickOrderPage() {
             </div>
             <ul aria-label="Order items">
               {lines.map((l, i) => (
-                <LineRow key={l.key} line={l} index={i} above={lines[i - 1]?.parts} showErrors={showErrors} update={update(l.key)} remove={() => remove(i)} />
+                <LineRow key={l.key} line={l} index={i} showErrors={showErrors} update={update(l.key)} remove={() => remove(i)} />
               ))}
             </ul>
             {/* Totals line under the rows, then the actions, as in the reference. */}

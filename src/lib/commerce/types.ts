@@ -53,6 +53,8 @@ export interface RosetteArtSpec {
   tailInk?: RibbonColourId;
   /** Optional printed patterns per part (Quick order "colour & pattern per part"). Missing means plain ribbon. */
   patterns?: { rings?: (RibbonPatternId | undefined)[]; centre?: RibbonPatternId; tails?: RibbonPatternId };
+  /** Print colour per patterned part. Missing means a legible ink chosen from the part colour. */
+  patternInks?: { rings?: (RibbonColourId | undefined)[]; centre?: RibbonColourId; tails?: RibbonColourId };
 }
 
 /** Patterns that can be printed on a rosette part. */

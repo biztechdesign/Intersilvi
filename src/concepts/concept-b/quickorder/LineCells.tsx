@@ -161,7 +161,7 @@ function PartDot({ style, size = 16 }: { style: PartStyle; size?: number }) {
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 16 16" className="flex-none rounded-full shadow-[inset_0_0_0_1px_rgb(var(--ds-color-line))]">
       {style.pattern ? (
         <defs>
-          <PatternTile id={`d-${uid}`} kind={style.pattern} ink={inkOn(hex)} />
+          <PatternTile id={`d-${uid}`} kind={style.pattern} ink={style.patternInk ? ribbonHex(style.patternInk) : inkOn(hex)} />
         </defs>
       ) : null}
       <circle cx="8" cy="8" r="7.5" fill={hex} stroke="rgb(0 0 0 / 0.15)" strokeWidth="1" />
@@ -170,17 +170,17 @@ function PartDot({ style, size = 16 }: { style: PartStyle; size?: number }) {
   );
 }
 
-/** Pattern preview tile for the pattern picker. */
-function PatternPreview({ kind }: { kind?: RibbonPatternId }) {
+/** Pattern preview tile for the pattern picker, drawn on the selected part's colour when it has one. */
+function PatternPreview({ kind, bg = "#eef1f6", ink = "#16244f" }: { kind?: RibbonPatternId; bg?: string; ink?: string }) {
   const uid = useId().replace(/:/g, "");
   return (
-    <svg aria-hidden="true" viewBox="0 0 48 32" className="h-8 w-12 rounded-sm">
+    <svg aria-hidden="true" viewBox="0 0 48 32" className="h-8 w-12 rounded-sm shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)]">
       {kind ? (
         <defs>
-          <PatternTile id={`pp-${uid}`} kind={kind} ink="#16244f" />
+          <PatternTile id={`pp-${uid}`} kind={kind} ink={ink} />
         </defs>
       ) : null}
-      <rect width="48" height="32" fill="#eef1f6" />
+      <rect width="48" height="32" fill={bg} />
       {kind ? <rect width="48" height="32" fill={`url(#pp-${uid})`} /> : <path d="M17 9l14 14M31 9L17 23" stroke="#8d9097" strokeWidth="1.6" strokeLinecap="round" />}
     </svg>
   );
@@ -200,38 +200,81 @@ const Step = ({ n, title, aside, children }: { n: number; title: string; aside?:
 );
 
 /**
- * Colour and pattern per part. The customer picks a colour (1) and optionally a pattern (2), then applies that choice to
- * a part (3) by clicking the part in the picture or in the list. Changes are a draft until "Save choices". Required: every
- * part needs a colour.
+ * A row of ribbon colour circles. `auto` adds a first "Automatic" choice (no value), used for print colours where the
+ * default is a legible ink picked from the part colour.
  */
-export function ColoursCell({ line, above, update, showErrors }: { line: QuickLine; above?: Parts; update: Update; showErrors: boolean }) {
+function ColourChoices({
+  label,
+  value,
+  onChange,
+  size = "md",
+  auto,
+}: {
+  label: string;
+  value?: RibbonColourId;
+  onChange: (id: RibbonColourId | undefined) => void;
+  size?: "md" | "sm";
+  auto?: boolean;
+}) {
+  const outer = size === "md" ? "h-9 w-9" : "h-8 w-8";
+  const inner = size === "md" ? "h-8 w-8" : "h-7 w-7";
+  const ring = (on: boolean) =>
+    on
+      ? "shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-action-primary))]"
+      : "hover:shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-line-input))]";
+  const base = cx("grid place-items-center rounded-full transition-shadow duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus", outer);
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+      {auto ? (
+        <button type="button" role="radio" aria-checked={!value} aria-label="Automatic" title="Automatic" onClick={() => onChange(undefined)} className={cx(base, ring(!value))}>
+          <span className={cx("grid place-items-center rounded-full border border-dashed border-fg-muted text-caption font-bold text-fg-secondary", inner)}>A</span>
+        </button>
+      ) : null}
+      {COLOURS.map((c) => {
+        const on = value === c.id;
+        return (
+          <button key={c.id} type="button" role="radio" aria-checked={on} aria-label={c.name} title={c.name} onClick={() => onChange(c.id)} className={cx(base, ring(on))}>
+            <span className={cx("grid place-items-center rounded-full border border-black/15", inner)} style={{ background: c.hex }}>
+              {on ? (
+                <span style={{ color: inkOn(c.hex) }} className="grid place-items-center">
+                  <Icon name="check" size={size === "md" ? 18 : 16} />
+                </span>
+              ) : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A small sub-heading inside a step, e.g. "Pattern colour". */
+const SubLabel = ({ children, aside }: { children: ReactNode; aside?: ReactNode }) => (
+  <p className="flex flex-wrap items-center justify-between gap-2 text-body-sm font-semibold text-fg">
+    {children}
+    {aside ? <span className="text-body-sm font-normal text-fg-secondary">{aside}</span> : null}
+  </p>
+);
+
+/**
+ * Colour and pattern per part. The customer selects a part (in the picture or the list), then sets its colour (1), its
+ * printed text when the part takes text (2), and an optional pattern with its print colour (next step). Choices apply to
+ * the selected part straight away. Changes are a draft until "Save choices". Required: every part needs a colour.
+ */
+export function ColoursCell({ line, update, showErrors }: { line: QuickLine; update: Update; showErrors: boolean }) {
   const uid = useId().replace(/:/g, "");
   const p = productOf(line);
   const [draft, setDraft] = useState<Parts>(line.parts);
-  const [colour, setColour] = useState<RibbonColourId | undefined>();
-  const [pattern, setPattern] = useState<RibbonPatternId | undefined>();
-  const [last, setLast] = useState<PartId | undefined>();
+  const [active, setActive] = useState<PartId>("rosette");
   const started = partsStarted(line.parts);
   const done = partsDone(line.parts);
   const invalid = showErrors && !done;
   const errId = `${uid}-err`;
-  const canCopy = !!above && partsStarted(above);
-  const brushLabel = colour ? [ribbonName(colour), pattern ? patternName(pattern) : null].filter(Boolean).join(" · ") : null;
-
-  const apply = (part: PartId) => {
-    if (!colour) return;
-    setDraft((d) => ({ ...d, [part]: { colour, pattern } }));
-    setLast(part);
-  };
-  const applyAll = () => {
-    if (!colour) return;
-    setDraft({
-      rosette: { colour, pattern },
-      middle: { colour, pattern },
-      centre: { colour, pattern },
-      ribbon: { colour, pattern },
-    });
-  };
+  const part = PARTS.find((x) => x.id === active)!;
+  const cur = draft[active];
+  const curHex = cur.colour ? ribbonHex(cur.colour) : undefined;
+  const set = (patch: Partial<PartStyle>) => setDraft((d) => ({ ...d, [active]: { ...d[active], ...patch } }));
+  const patternStep = part.text ? 3 : 2;
 
   return (
     <div className="min-w-0">
@@ -247,7 +290,7 @@ export function ColoursCell({ line, above, update, showErrors }: { line: QuickLi
             aria-label={started ? `Colours for ${p.name}: ${PARTS.map((x) => `${x.name} ${partLabel(line.parts[x.id])}`).join(", ")}. Change` : `Choose colours for ${p.name}`}
             onClick={() => {
               setDraft(structuredClone(line.parts));
-              setLast(undefined);
+              setActive("rosette");
               open();
             }}
             className={cx(
@@ -278,133 +321,110 @@ export function ColoursCell({ line, above, update, showErrors }: { line: QuickLi
         )}
         footer={CancelSave(() => update({ parts: draft }), "Save choices")}
       >
-        <div className="grid gap-6">
-          <Step
-            n={1}
-            title="Choose a colour"
-            aside={
-              <span className="text-body-sm text-fg-secondary">
-                {brushLabel ? (
-                  <>
-                    Selected: <strong className="text-fg">{brushLabel}</strong>
-                  </>
-                ) : (
-                  "No colour selected"
-                )}
-              </span>
-            }
-          >
-            <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
-              {COLOURS.map((c) => {
-                const on = colour === c.id;
+        <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
+          {/* Parts: select the part to edit */}
+          <section aria-label="Parts" className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
+            <header className="flex items-center justify-between gap-2">
+              <h3 className="text-label text-fg">Select a part</h3>
+              <Button size="sm" variant="outline" onClick={() => setDraft(emptyParts())} disabled={!partsStarted(draft)}>
+                Clear all
+              </Button>
+            </header>
+            <figure className="grid justify-items-center rounded-md bg-surface-sunken p-3">
+              <RosetteArt spec={partsArt(p, draft)} onPart={(a) => setActive(PART_OF_ART[a])} activePart={ART_OF_PART[active]} className="h-48 w-auto" />
+              <figcaption className="sr-only">Click a part in the picture or in the list to select it.</figcaption>
+            </figure>
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+              {PARTS.map((x) => {
+                const s = draft[x.id];
+                const on = active === x.id;
                 return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    aria-label={c.name}
-                    title={c.name}
-                    onClick={() => setColour(c.id)}
+                  <li
+                    key={x.id}
                     className={cx(
-                      "grid h-10 w-10 place-items-center rounded-full transition-shadow duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                      on
-                        ? "shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-action-primary))]"
-                        : "hover:shadow-[0_0_0_2px_rgb(var(--ds-color-surface)),0_0_0_4px_rgb(var(--ds-color-line-input))]",
+                      "flex items-center gap-1 rounded-md border pr-1 transition-colors duration-fast",
+                      on ? "border-action-primary bg-surface-soft shadow-[inset_0_0_0_1px_rgb(var(--ds-color-action-primary))]" : "border-line bg-surface",
                     )}
                   >
-                    <span className="grid h-9 w-9 place-items-center rounded-full border border-black/15" style={{ background: c.hex }}>
-                      {on ? (
-                        <span style={{ color: inkOn(c.hex) }} className="grid place-items-center">
-                          <Icon name="check" size={18} />
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setActive(x.id)}
+                      aria-label={`${x.name}: ${partLabel(s)}`}
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-md py-1.5 pl-1.5 pr-1 text-left hover:bg-surface-alt focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                    >
+                      <span className="grid h-11 w-11 flex-none place-items-center rounded-sm bg-surface-sunken p-1">
+                        <RosetteArt spec={partsArt(p, draft)} only={ART_OF_PART[x.id]} className="h-full w-full" />
+                      </span>
+                      <PartDot style={s} size={18} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body-sm font-semibold text-fg">{x.name}</span>
+                        <span className={cx("block truncate text-caption", s.colour ? "text-fg-secondary" : "text-fg-muted")} title={partLabel(s)}>
+                          {partLabel(s)}
                         </span>
-                      ) : null}
-                    </span>
-                  </button>
+                      </span>
+                    </button>
+                    {s.colour ? <IconButton icon="close" size="sm" label={`Clear ${x.name}`} onClick={() => setDraft((d) => ({ ...d, [x.id]: {} }))} /> : null}
+                  </li>
                 );
               })}
-            </div>
-          </Step>
+            </ul>
+          </section>
 
-          <Step n={2} title="Pattern (optional)">
-            <div role="radiogroup" aria-label="Pattern" className="flex flex-wrap gap-2">
-              {[undefined, ...PATTERNS.map((x) => x.id)].map((id) => {
-                const on = pattern === id;
-                return (
-                  <button
-                    key={id ?? "none"}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setPattern(id)}
-                    className={cx(
-                      "grid w-[5.25rem] justify-items-center gap-1 rounded-md border p-2 text-caption transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                      on
-                        ? "border-action-primary bg-surface-soft font-semibold text-fg shadow-[inset_0_0_0_1px_rgb(var(--ds-color-action-primary))]"
-                        : "border-line text-fg-secondary hover:border-fg-secondary hover:text-fg",
-                    )}
-                  >
-                    <PatternPreview kind={id} />
-                    {id ? patternName(id) : "No pattern"}
-                  </button>
-                );
-              })}
-            </div>
-          </Step>
+          {/* Steps for the selected part */}
+          <div className="grid content-start gap-6">
+            <Step n={1} title={`Colour: ${part.name}`} aside={<span className="text-body-sm text-fg-secondary">{cur.colour ? <strong className="text-fg">{ribbonName(cur.colour)}</strong> : "No colour selected"}</span>}>
+              <ColourChoices label={`${part.name} colour`} value={cur.colour} onChange={(id) => set({ colour: id })} />
+            </Step>
 
-          <Step
-            n={3}
-            title="Click the part to apply it to"
-            aside={
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" onClick={applyAll} disabled={!colour}>
-                  Apply to all parts
-                </Button>
-                <Button size="sm" variant="outline" iconStart="copy" onClick={() => above && setDraft(structuredClone(above))} disabled={!canCopy}>
-                  Copy from row above
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setDraft(emptyParts())} disabled={!partsStarted(draft)}>
-                  Clear all
-                </Button>
-              </div>
-            }
-          >
-            <div className="grid gap-4 sm:grid-cols-[13rem_minmax(0,1fr)]">
-              <figure className="grid justify-items-center gap-2 rounded-md bg-surface-sunken p-3">
-                <RosetteArt spec={partsArt(p, draft)} onPart={colour ? (part) => apply(PART_OF_ART[part]) : undefined} activePart={last ? ART_OF_PART[last] : undefined} className="h-56 w-auto" />
-                <figcaption className="text-center text-caption text-fg-secondary">{colour ? "Click a part in the picture or in the list." : "Choose a colour first, then click a part."}</figcaption>
-              </figure>
-              <ul className="grid content-start gap-2">
-                {PARTS.map((x) => {
-                  const s = draft[x.id];
-                  return (
-                    <li key={x.id} className={cx("flex items-center gap-1 rounded-md border bg-surface pr-1 transition-colors duration-fast", last === x.id ? "border-action-primary" : "border-line")}>
+            {part.text ? (
+              <Step n={2} title={`Text on the ${part.name.toLowerCase()}`}>
+                <div className="grid gap-4">
+                  <Field id={`${uid}-text`} label="Text (optional)">
+                    <TextInput id={`${uid}-text`} value={cur.text ?? ""} maxLength={30} placeholder="e.g. Champion 2026" onChange={(e) => set({ text: e.target.value })} />
+                  </Field>
+                  <div className="grid gap-2">
+                    <SubLabel aside={cur.textInk ? ribbonName(cur.textInk) : "Automatic"}>Text colour</SubLabel>
+                    <ColourChoices label="Text colour" size="sm" auto value={cur.textInk} onChange={(id) => set({ textInk: id })} />
+                  </div>
+                </div>
+              </Step>
+            ) : null}
+
+            <Step n={patternStep} title="Pattern (optional)">
+              <div className="grid gap-4">
+                <div role="radiogroup" aria-label="Pattern" className="grid grid-cols-4 gap-2">
+                  {[undefined, ...PATTERNS.map((x) => x.id)].map((id) => {
+                    const on = cur.pattern === id;
+                    return (
                       <button
+                        key={id ?? "none"}
                         type="button"
-                        onClick={() => apply(x.id)}
-                        disabled={!colour}
-                        aria-label={`${x.name}: ${partLabel(s)}.${brushLabel ? ` Apply ${brushLabel}` : ""}`}
-                        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2 text-left enabled:hover:bg-surface-alt disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => set({ pattern: id, patternInk: id ? cur.patternInk : undefined })}
+                        className={cx(
+                          "grid justify-items-center gap-1 rounded-md border p-2 text-caption transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                          on
+                            ? "border-action-primary bg-surface-soft font-semibold text-fg shadow-[inset_0_0_0_1px_rgb(var(--ds-color-action-primary))]"
+                            : "border-line text-fg-secondary hover:border-fg-secondary hover:text-fg",
+                        )}
                       >
-                        <PartDot style={s} size={28} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-body-sm font-semibold text-fg">{x.name}</span>
-                          <span className={cx("block truncate text-caption", s.colour ? "text-fg-secondary" : "text-fg-muted")}>{partLabel(s)}</span>
-                        </span>
-                        {colour ? (
-                          <span className="flex flex-none items-center gap-1 text-caption font-semibold text-fg-link">
-                            Apply
-                            <Icon name="arrow-right" size={16} />
-                          </span>
-                        ) : null}
+                        <PatternPreview kind={id} bg={curHex} ink={cur.patternInk ? ribbonHex(cur.patternInk) : curHex ? inkOn(curHex) : undefined} />
+                        {id ? patternName(id) : "No pattern"}
                       </button>
-                      {s.colour ? <IconButton icon="close" size="sm" label={`Clear ${x.name}`} onClick={() => setDraft((d) => ({ ...d, [x.id]: {} }))} /> : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </Step>
+                    );
+                  })}
+                </div>
+                {cur.pattern ? (
+                  <div className="grid gap-2">
+                    <SubLabel aside={cur.patternInk ? ribbonName(cur.patternInk) : "Automatic"}>Pattern colour</SubLabel>
+                    <ColourChoices label="Pattern colour" size="sm" auto value={cur.patternInk} onChange={(id) => set({ patternInk: id })} />
+                  </div>
+                ) : null}
+              </div>
+            </Step>
+          </div>
         </div>
       </Dialog>
       {started && !invalid && patternSummary(line.parts) ? <Note>{patternSummary(line.parts)}</Note> : null}
