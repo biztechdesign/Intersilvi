@@ -17,6 +17,9 @@ export const printColours: PrintColour[] = [
   { id: "other", name: "Another colour", swatch: "#e9eef5", supported: false },
 ];
 
+/** The centre disc prints uploaded logos and motifs in full colour (CMYK), exactly as supplied: there is no colour choice. */
+export const FULL_COLOUR: PrintColourId = "full-colour";
+
 export const printColourName = (id: PrintColourId) => {
   const c = printColours.find((x) => x.id === id);
   return c ? `${c.name}${c.finish ? ` ${c.finish}` : ""}` : id;

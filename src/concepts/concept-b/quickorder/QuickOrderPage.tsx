@@ -100,7 +100,7 @@ function toCartLine(line: QuickLine): CartLine {
       variant: "Colour & pattern per part",
       art: artFor(p, line),
       acceptsLogo: p.rules.logo.accepted,
-      logoColourCompatible: true,
+      logoShareable: true,
       minQuantity: p.rules.quantity.min,
       maxQuantity: p.rules.quantity.max,
     },

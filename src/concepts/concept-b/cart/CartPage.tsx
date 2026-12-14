@@ -15,14 +15,12 @@ import {
 import { cartAdapter } from "@/lib/cart/adapter";
 import { calculateTotals } from "@/lib/cart/totals";
 import { formatMoney } from "@/lib/format";
-import { printColourName } from "@/lib/cart/motifs";
 import { readSnapshot, writeSnapshot } from "@/lib/cart/prototypeStore";
 import type {
   AppliedLogo,
   Cart,
   CartLine,
   DiscountState,
-  PrintColourId,
 } from "@/lib/cart/types";
 import { BASE, HOME } from "../base";
 import { CalendarIcon } from "./CalendarIcon";
@@ -196,10 +194,6 @@ export function CartPage() {
     line: CartLine;
     index: number;
   } | null>(null);
-  const [colourApplied, setColourApplied] = useState<{
-    colour: PrintColourId;
-    prev: Record<string, PrintColourId>;
-  } | null>(null);
   const [live, setLive] = useState("");
   const [totalsDown, setTotalsDown] = useState(false);
 
@@ -289,58 +283,34 @@ export function CartPage() {
 
   const setLogo = (id: string, logo: AppliedLogo | null) =>
     patchLine(id, (l) => ({ ...l, logo: logo ?? undefined }));
-  const setColour = (id: string, colour: PrintColourId) =>
-    patchLine(id, (l) => (l.logo ? { ...l, logo: { ...l.logo, colour } } : l));
-  /** Only rows that have a logo AND whose product is marked colour-compatible change. Everything else is left alone. */
-  const applyColourToAll = (sourceId: string) => {
-    const colour = cart?.lines.find((l) => l.id === sourceId)?.logo?.colour;
-    if (!colour || !cart) return;
-    const targets = cart.lines.filter(
-      (l) =>
-        l.id !== sourceId &&
-        l.logo &&
-        l.product.logoColourCompatible &&
-        l.logo.colour !== colour,
-    );
-    if (targets.length === 0) {
-      setColourApplied(null);
-      return setLive(
-        "The other compatible rosettes already use this print colour.",
-      );
-    }
-    const prev = Object.fromEntries(targets.map((l) => [l.id, l.logo!.colour]));
+
+  /* "Apply to all": the other lines that take a logo, may share one, and don't already carry this exact logo/motif. */
+  const sameLogo = (a?: AppliedLogo, b?: AppliedLogo) =>
+    !!a && !!b && a.source === b.source && a.assetId === b.assetId && a.label === b.label;
+  const matchingFor = (source: CartLine) =>
+    !source.logo || !source.product.logoShareable || !cart
+      ? []
+      : cart.lines.filter(
+          (l) =>
+            l.id !== source.id &&
+            l.product.acceptsLogo &&
+            l.product.logoShareable &&
+            !sameLogo(l.logo, source.logo),
+        );
+  const applyLogoToAll = (sourceId: string) => {
+    const source = cart?.lines.find((l) => l.id === sourceId);
+    const logo = source?.logo;
+    if (!source || !logo) return;
+    const ids = new Set(matchingFor(source).map((l) => l.id));
+    if (ids.size === 0) return;
     setCart((c) =>
       c
-        ? {
-            ...c,
-            lines: c.lines.map((l) =>
-              prev[l.id] ? { ...l, logo: { ...l.logo!, colour } } : l,
-            ),
-          }
+        ? { ...c, lines: c.lines.map((l) => (ids.has(l.id) ? { ...l, logo: { ...logo } } : l)) }
         : c,
     );
-    setColourApplied({ colour, prev });
     setLive(
-      `Print colour applied to ${targets.length} compatible ${targets.length === 1 ? "rosette" : "rosettes"}.`,
+      `${logo.label} applied to ${ids.size} other matching ${ids.size === 1 ? "product" : "products"}.`,
     );
-  };
-  const undoColour = () => {
-    if (!colourApplied) return;
-    const { prev } = colourApplied;
-    setCart((c) =>
-      c
-        ? {
-            ...c,
-            lines: c.lines.map((l) =>
-              prev[l.id] && l.logo
-                ? { ...l, logo: { ...l.logo, colour: prev[l.id]! } }
-                : l,
-            ),
-          }
-        : c,
-    );
-    setColourApplied(null);
-    setLive("Print colours restored.");
   };
 
   if (loadError)
@@ -365,24 +335,6 @@ export function CartPage() {
       <p role="status" aria-live="polite" className="sr-only">
         {live}
       </p>
-      {colourApplied ? (
-        <Alert
-          tone="success"
-          action={
-            <Button
-              variant="outline"
-              size="sm"
-              iconStart="undo"
-              onClick={undoColour}
-            >
-              Undo
-            </Button>
-          }
-        >
-          {`${printColourName(colourApplied.colour)} applied to ${Object.keys(colourApplied.prev).length} compatible ${Object.keys(colourApplied.prev).length === 1 ? "rosette" : "rosettes"}. Logos and motifs were not changed.`}
-        </Alert>
-      ) : null}
-
       {removed ? (
         <Alert
           tone="success"
@@ -440,14 +392,6 @@ export function CartPage() {
                     line={line}
                     pending={!!pending[line.id]}
                     error={errors[line.id]?.message}
-                    compatibleOthers={
-                      cart.lines.filter(
-                        (l) =>
-                          l.id !== line.id &&
-                          l.logo &&
-                          l.product.logoColourCompatible,
-                      ).length
-                    }
                     editHref={`${BASE}/design-your-own?article=${line.product.articleNumber}`}
                     onQuantity={(q) => setQuantity(line.id, q)}
                     onRetry={() =>
@@ -458,8 +402,8 @@ export function CartPage() {
                     }
                     onRemove={() => removeLine(line.id)}
                     onLogo={(logo) => setLogo(line.id, logo)}
-                    onColour={(c) => setColour(line.id, c)}
-                    onApplyColourToAll={() => applyColourToAll(line.id)}
+                    matchingOthers={matchingFor(line).length}
+                    onApplyLogoToAll={() => applyLogoToAll(line.id)}
                   />
                 ))}
               </ul>

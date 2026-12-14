@@ -7,9 +7,19 @@ import type { Cart, CartLine, DiscountState } from "./types";
 const KEY = "silvi-prototype-cart";
 export const CART_EVENT = "silvi-cart-change";
 
+/**
+ * Lines saved by an earlier version carry the flag under its old name (logoColourCompatible). Without this, "Apply to
+ * matching items" would never show for a cart saved before the rename. Missing both: a product that takes a logo may share it.
+ */
+function upgradeLine(l: CartLine): CartLine {
+  if (typeof l.product.logoShareable === "boolean") return l;
+  const old = (l.product as { logoColourCompatible?: boolean }).logoColourCompatible;
+  return { ...l, product: { ...l.product, logoShareable: old ?? l.product.acceptsLogo } };
+}
+
 export function readAdded(): CartLine[] {
   try {
-    return JSON.parse(window.sessionStorage.getItem(KEY) ?? "[]") as CartLine[];
+    return (JSON.parse(window.sessionStorage.getItem(KEY) ?? "[]") as CartLine[]).map(upgradeLine);
   } catch {
     return [];
   }
@@ -35,7 +45,9 @@ export interface CartSnapshot {
 export function readSnapshot(): CartSnapshot | null {
   try {
     const raw = window.sessionStorage.getItem(SNAP);
-    return raw ? (JSON.parse(raw) as CartSnapshot) : null;
+    if (!raw) return null;
+    const s = JSON.parse(raw) as CartSnapshot;
+    return { ...s, cart: { ...s.cart, lines: s.cart.lines.map(upgradeLine) } };
   } catch {
     return null;
   }

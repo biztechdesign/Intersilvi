@@ -30,7 +30,7 @@ function toCartLine(p: ListingProduct, d: ProductDesign): CartLine {
       variant: d.name,
       art: d.art,
       acceptsLogo: true,
-      logoColourCompatible: true,
+      logoShareable: true,
       minQuantity: 1,
       maxQuantity: 999,
     },

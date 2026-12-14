@@ -131,7 +131,7 @@ function toCartLine(l: OrderLineRow): CartLine {
     id: `re-${p.id}-${v.id}`,
     quantity: Math.min(p.rules.quantity.max, Math.max(p.rules.quantity.min, l.quantity)),
     unitPrice: l.unitPrice,
-    product: { articleNumber: p.articleNumber, name: p.name, kind: "rosette", href: p.href, specs: [`Ø ${p.diameterCm} cm`, `Length ${p.lengthCm} cm`], variant: v.name, art: l.art, acceptsLogo: p.rules.logo.accepted, logoColourCompatible: true, minQuantity: p.rules.quantity.min, maxQuantity: p.rules.quantity.max },
+    product: { articleNumber: p.articleNumber, name: p.name, kind: "rosette", href: p.href, specs: [`Ø ${p.diameterCm} cm`, `Length ${p.lengthCm} cm`], variant: v.name, art: l.art, acceptsLogo: p.rules.logo.accepted, logoShareable: true, minQuantity: p.rules.quantity.min, maxQuantity: p.rules.quantity.max },
     configuration: { productId: p.id, variantId: v.id, variantName: v.name, sku: p.articleNumber },
   };
 }

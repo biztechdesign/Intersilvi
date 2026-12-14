@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Dialog, Field, FileUpload, Icon, Select, StateMessage, Tabs, TextInput, cx } from "@/design-system";
-import { motifCategories, motifs, printColourName, uploadRules, type MotifCategory } from "@/lib/cart/motifs";
+import { FULL_COLOUR, motifCategories, motifs, uploadRules, type MotifCategory } from "@/lib/cart/motifs";
 import { useAccountStore, type SavedLogo } from "@/lib/account/store";
-import type { AppliedLogo, LogoSource, PrintColourId } from "@/lib/cart/types";
+import type { AppliedLogo, LogoSource } from "@/lib/cart/types";
 import { MotifGlyph } from "./MotifGlyph";
-import { PrintColourPicker } from "./PrintColourPicker";
 
 /** What the dialog is previewing before the customer confirms. Nothing reaches the cart until "Use this …". */
 interface Draft {
@@ -15,26 +14,16 @@ interface Draft {
   label: string;
   glyph?: string;
   previewUrl?: string;
-  colour: PrintColourId;
 }
 
 const PAGE = 12;
-const inkFor: Record<PrintColourId, string | undefined> = {
-  gold: "#b8892f",
-  silver: "#8a8e96",
-  black: "#1b1b1d",
-  bronze: "#9c5a2c",
-  white: "#ffffff",
-  "full-colour": undefined,
-  other: undefined,
-};
 
 function toDraft(applied: AppliedLogo | undefined, logos: SavedLogo[]): Draft | null {
   if (!applied) return null;
   const glyph = applied.source === "motif" ? motifs.find((m) => m.id === applied.assetId)?.glyph : undefined;
   /* A saved logo is looked up in the library, so the preview is the exact saved artwork. */
   const saved = applied.source === "saved-logo" ? logos.find((l) => l.id === applied.assetId) : undefined;
-  return { source: applied.source, assetId: applied.assetId, label: applied.label, glyph, previewUrl: saved?.previewUrl ?? applied.previewUrl, colour: applied.colour };
+  return { source: applied.source, assetId: applied.assetId, label: applied.label, glyph, previewUrl: saved?.previewUrl ?? applied.previewUrl };
 }
 
 /** Square selectable tile used by the motif and saved-logo grids. */
@@ -106,7 +95,7 @@ function MotifsTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) 
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-4">
             {results.slice(0, shown).map((m) => (
               <li key={m.id}>
-                <Tile selected={draft?.source === "motif" && draft.assetId === m.id} label={m.name} onClick={() => onPick({ source: "motif", assetId: m.id, label: m.name, glyph: m.glyph, colour: draft?.colour ?? "black" })}>
+                <Tile selected={draft?.source === "motif" && draft.assetId === m.id} label={m.name} onClick={() => onPick({ source: "motif", assetId: m.id, label: m.name, glyph: m.glyph })}>
                   <MotifGlyph glyph={m.glyph} size={40} />
                 </Tile>
               </li>
@@ -122,8 +111,6 @@ function MotifsTab({ draft, onPick }: { draft: Draft | null; onPick: (d: Draft) 
     </div>
   );
 }
-
-const colourLabel = (l: SavedLogo) => (l.colourMode === "convert" && l.colour ? `One colour: ${printColourName(l.colour as PrintColourId)}` : "Original colours");
 
 /** My logos: the account's own library (the same list as My account, My logos). Nothing is listed unless the customer saved it. */
 function LogosTab({ draft, onPick, logos }: { draft: Draft | null; onPick: (d: Draft) => void; logos: SavedLogo[] }) {
@@ -161,11 +148,8 @@ function LogosTab({ draft, onPick, logos }: { draft: Draft | null; onPick: (d: D
                         assetId: l.id,
                         label: l.description,
                         previewUrl: l.previewUrl,
-                        /* The logo's own colour choice starts the print colour; the customer can still change it. */
-                        colour: l.colourMode === "convert" && l.colour ? (l.colour as PrintColourId) : draft?.colour ?? "black",
                       })
                     }
-                    sub={<span className="text-caption text-fg-muted">{colourLabel(l)}</span>}
                   >
                     {l.previewUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -226,7 +210,7 @@ function UploadTab({ draft, onFile, onSave }: { draft: Draft | null; onFile: (fi
 
 /**
  * Add / change logo or motif for ONE cart line. Three tabs (My logos, Predefined motifs, Upload logo) share one preview,
- * one print-colour choice and one confirmation. Nothing is applied until "Use this …"; Cancel, Escape and the close button
+ * one confirmation. Everything prints in full colour (CMYK) exactly as it looks, so there is no colour choice. Nothing is applied until "Use this …"; Cancel, Escape and the close button
  * leave the line as it was. Reopening starts from what is currently applied to that line.
  */
 export function LogoMotifDialog({ productName, applied, onApply, trigger }: { productName: string; applied?: AppliedLogo; onApply: (logo: AppliedLogo | null) => void; trigger: (open: () => void) => ReactNode }) {
@@ -242,9 +226,6 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
     [],
   );
 
-  const colourName = useMemo(() => (draft ? printColourName(draft.colour) : ""), [draft]);
-  const ink = draft ? inkFor[draft.colour] : undefined;
-
   const picked = useRef<File | null>(null);
 
   /* Saves the chosen file to My logos (the account library) and selects the saved logo. */
@@ -254,7 +235,7 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
     const saved = addLogo({ name: file.name, description, parent: "Personal account", colourMode: "keep", previewUrl: draft.previewUrl });
     url.current = null; /* the object URL now belongs to the library */
     picked.current = null;
-    setDraft({ source: "saved-logo", assetId: saved.id, label: saved.description, previewUrl: saved.previewUrl, colour: draft.colour });
+    setDraft({ source: "saved-logo", assetId: saved.id, label: saved.description, previewUrl: saved.previewUrl });
     return true;
   }
 
@@ -265,7 +246,7 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
     if (!file) return setDraft((d) => (d?.source === "upload" ? null : d));
     const isImage = /\.(png|jpe?g|svg)$/i.test(file.name);
     if (isImage) url.current = URL.createObjectURL(file);
-    setDraft((d) => ({ source: "upload", label: file.name, glyph: isImage ? undefined : "picture_as_pdf", previewUrl: url.current ?? undefined, colour: d?.colour ?? "black" }));
+    setDraft({ source: "upload", label: file.name, glyph: isImage ? undefined : "picture_as_pdf", previewUrl: url.current ?? undefined });
   }
 
   /* My logos first when the customer has saved logos or uses one here; otherwise the motif catalogue is the useful start. */
@@ -303,12 +284,14 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
           <Button variant="outline" onClick={close}>
             Cancel
           </Button>
+          {/* Phones: the main action comes first, full width; Remove and Cancel share the row under it. */}
           <Button
             variant="primary"
+            className="max-sm:order-first max-sm:w-full"
             disabled={!draft || draft.source === "upload"}
             onClick={() => {
               if (!draft) return;
-              onApply({ source: draft.source, assetId: draft.assetId, label: draft.label, previewUrl: draft.previewUrl, colour: draft.colour });
+              onApply({ source: draft.source, assetId: draft.assetId, label: draft.label, previewUrl: draft.previewUrl, colour: FULL_COLOUR });
               close();
             }}
           >
@@ -324,29 +307,85 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
           defaultId={startTab}
           items={[
             { id: "logos", label: "My logos", content: <LogosTab draft={draft} onPick={setDraft} logos={logos} /> },
-            { id: "motifs", label: "Predefined motifs", content: <MotifsTab draft={draft} onPick={setDraft} /> },
-            { id: "upload", label: "Upload logo", content: <UploadTab draft={draft} onFile={onFile} onSave={saveUpload} /> },
+            {
+              id: "motifs",
+              /* Shorter names on phones so all three tabs fit; screen readers always hear the full name. */
+              label: (
+                <>
+                  <span className="sm:hidden" aria-hidden="true">Motifs</span>
+                  <span className="max-sm:sr-only">Predefined motifs</span>
+                </>
+              ),
+              content: <MotifsTab draft={draft} onPick={setDraft} />,
+            },
+            {
+              id: "upload",
+              label: (
+                <>
+                  <span className="sm:hidden" aria-hidden="true">Upload</span>
+                  <span className="max-sm:sr-only">Upload logo</span>
+                </>
+              ),
+              content: <UploadTab draft={draft} onFile={onFile} onSave={saveUpload} />,
+            },
           ]}
         />
-        <section aria-label="Preview" className="grid content-start gap-4 rounded-lg border border-line bg-surface-alt p-4 lg:sticky lg:top-0">
-          <h3 className="text-h5">Preview</h3>
-          <div className={cx("grid aspect-[4/3] place-items-center overflow-hidden rounded-md border border-line", draft?.colour === "white" ? "bg-surface-inverse" : "bg-surface")}>
-            {draft ? (
-              draft.previewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={draft.previewUrl} alt={`Preview of ${draft.label}`} className="max-h-full max-w-full object-contain p-3" />
-              ) : (
-                <MotifGlyph glyph={draft.glyph ?? "image"} size={88} colour={ink} />
-              )
-            ) : (
-              <p className="px-4 text-center text-body-sm text-fg-muted">Choose a motif or logo to preview it here.</p>
-            )}
+        {/*
+         * Preview. From 1024px it is a side panel with a large disc. Below that it sits under the list as one compact row
+         * (small disc left, details right), so it never becomes a large empty block on tablets and phones.
+         */}
+        <section aria-label="Preview" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-lg border border-line bg-surface-alt p-3 sm:p-4 lg:sticky lg:top-0 lg:grid-cols-1 lg:content-start lg:items-stretch lg:gap-4">
+          <div className="hidden items-baseline justify-between gap-3 lg:flex">
+            <h3 className="text-h5">Preview</h3>
+            <span className="text-caption text-fg-muted">Centre disc</span>
           </div>
-          {draft ? <p className="truncate text-body font-bold text-fg">{draft.label}</p> : null}
-          <div className={draft ? "" : "pointer-events-none opacity-50"}>
-            <PrintColourPicker name="dialog-print-colour" value={draft?.colour ?? "black"} onChange={(colour) => setDraft((d) => (d ? { ...d, colour } : d))} />
-            <p className="mt-3 text-body-sm text-fg-muted">Prints in {draft ? colourName.toLowerCase() : "the colour you choose"} on the rosette&apos;s centre disc. Ribbon colours are chosen separately.</p>
-            <p className="mt-2 text-caption text-fg-muted">&ldquo;Another colour&rdquo; is not available yet: how custom colours are ordered still has to be confirmed.</p>
+          {/* A round stand-in for the rosette's centre disc, so the artwork is judged at its real shape. */}
+          <div className="grid place-items-center lg:rounded-md lg:border lg:border-line lg:bg-surface lg:py-6">
+            <div
+              className={cx(
+                "grid aspect-square w-20 place-items-center overflow-hidden rounded-full bg-surface sm:w-24 lg:w-44",
+                draft ? "shadow-[0_0_0_4px_rgb(var(--ds-color-surface)),0_0_0_5px_rgb(var(--ds-color-line-strong))] lg:shadow-[0_0_0_6px_rgb(var(--ds-color-surface-alt)),0_0_0_7px_rgb(var(--ds-color-line-strong))]" : "border-2 border-dashed border-line-strong",
+              )}
+            >
+              {draft ? (
+                draft.previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={draft.previewUrl} alt={`Preview of ${draft.label}`} className="h-[72%] w-[72%] object-contain" />
+                ) : (
+                  <>
+                    <span className="lg:hidden">
+                      <MotifGlyph glyph={draft.glyph ?? "image"} size={44} />
+                    </span>
+                    <span className="hidden lg:inline">
+                      <MotifGlyph glyph={draft.glyph ?? "image"} size={80} />
+                    </span>
+                  </>
+                )
+              ) : (
+                <Icon name="image" size={28} className="text-fg-muted lg:hidden" />
+              )}
+              {!draft ? <p className="hidden px-6 text-center text-body-sm text-fg-muted lg:block">Choose a motif or logo</p> : null}
+            </div>
+          </div>
+          <div className="grid min-w-0 gap-2 lg:gap-4">
+            {draft ? (
+              <div className="grid gap-0.5">
+                <h3 className="sr-only lg:hidden">Preview</h3>
+                <p className="truncate text-body font-bold text-fg">{draft.label}</p>
+                <p className="text-body-sm text-fg-muted">
+                  {draft.source === "motif" ? "Predefined motif" : draft.source === "upload" ? "Uploaded, save it to My logos to use it" : "From My logos"}
+                </p>
+              </div>
+            ) : (
+              <p className="text-body-sm text-fg-muted lg:hidden">Choose a motif or logo to preview it on the centre disc.</p>
+            )}
+            <div className="flex gap-2 text-body-sm text-fg-secondary lg:gap-2.5 lg:border-t lg:border-line lg:pt-4">
+              <Icon name="palette" size={18} className="mt-0.5 flex-none text-fg-muted" />
+              <p>
+                <span className="font-semibold text-fg">Printed in full colour (CMYK)</span>
+                <span className="hidden sm:inline">, exactly as shown. For other colours, upload a new version of your logo.</span>
+              </p>
+            </div>
           </div>
         </section>
       </div>

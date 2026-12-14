@@ -1,30 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Alert, Button, Icon, QuantityStepper, cx } from "@/design-system";
 import { RosetteArt } from "@/components/art/RosetteArt";
 import { formatMoney } from "@/lib/format";
 import { lineTotal } from "@/lib/cart/totals";
-import type { AppliedLogo, CartLine, PrintColourId } from "@/lib/cart/types";
+import type { AppliedLogo, CartLine } from "@/lib/cart/types";
 import { LogoMotifDialog } from "./LogoMotifDialog";
 import { MotifGlyph } from "./MotifGlyph";
-import { PrintColourPicker } from "./PrintColourPicker";
-import { motifs, printColourName } from "@/lib/cart/motifs";
+import { motifs } from "@/lib/cart/motifs";
 
 interface Props {
   line: CartLine;
   pending: boolean;
   error?: string;
-  /** How many other lines could take "apply this colour to all rows". */
-  compatibleOthers: number;
   editHref: string;
+  /** Other lines that would take this line's logo/motif with "Apply to all". 0 hides the action. */
+  matchingOthers: number;
   onQuantity: (q: number) => void;
   onRetry: () => void;
   onRemove: () => void;
   onLogo: (logo: AppliedLogo | null) => void;
-  onColour: (colour: PrintColourId) => void;
-  onApplyColourToAll: () => void;
+  onApplyLogoToAll: () => void;
 }
 
 function LogoThumb({ logo }: { logo: AppliedLogo }) {
@@ -32,47 +30,61 @@ function LogoThumb({ logo }: { logo: AppliedLogo }) {
   const [broken, setBroken] = useState(false);
   const glyph = logo.source === "motif" ? motifs.find((m) => m.id === logo.assetId)?.glyph : undefined;
   return (
-    <span className="grid h-24 w-24 flex-none place-items-center overflow-hidden rounded-md border border-line bg-surface">
+    <span className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full border border-line bg-surface">
       {logo.previewUrl && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo.previewUrl} alt={`Artwork: ${logo.label}`} onError={() => setBroken(true)} className="max-h-full max-w-full object-contain p-1" />
+        <img src={logo.previewUrl} alt={`Artwork: ${logo.label}`} onError={() => setBroken(true)} className="h-[72%] w-[72%] object-contain" />
       ) : (
-        <MotifGlyph glyph={glyph ?? "image"} size={56} />
+        <MotifGlyph glyph={glyph ?? "image"} size={28} />
       )}
     </span>
   );
 }
 
 /**
- * One cart line. Logo/motif and print-colour controls appear only for products that take printing (product.acceptsLogo),
- * so trophies and medals show no irrelevant controls. All state belongs to the line id, set by the cart page.
+ * One cart line. The logo/motif row appears only for products that take printing (product.acceptsLogo), so trophies and
+ * medals show no irrelevant controls. Logos print in full colour (CMYK) as supplied, so there is no colour choice.
+ * All state belongs to the line id, set by the cart page.
  */
-export function CartLineCard({ line, pending, error, compatibleOthers, editHref, onQuantity, onRetry, onRemove, onLogo, onColour, onApplyColourToAll }: Props) {
+export function CartLineCard({ line, pending, error, editHref, matchingOthers, onQuantity, onRetry, onRemove, onLogo, onApplyLogoToAll }: Props) {
   const { product } = line;
   const total = lineTotal(line.unitPrice, line.quantity);
   const logo = line.logo;
   return (
     <li>
       <article aria-label={product.name} aria-busy={pending || undefined} className={cx("rounded-lg border border-line bg-surface p-4 transition-opacity duration-fast sm:p-5", pending && "opacity-80")}>
-        <div className="grid gap-4 sm:grid-cols-[6rem_minmax(0,1fr)] lg:grid-cols-[6rem_minmax(0,1fr)_auto]">
-          <div className="relative grid aspect-square w-24 place-items-center overflow-hidden rounded-md bg-surface-sunken p-2">
+        {/*
+         * Four top-aligned columns when the card is wide enough (768–1023px, where the cart is one column, and 1280px+):
+         * image | details | quantity | price. Where it is narrower (phones, and 1024–1279px beside the summary) quantity and
+         * price share a row under the details, quantity left and price right. Everything aligns to the top of the image.
+         */}
+        <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-3 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-x-5 md:grid-cols-[6rem_minmax(0,1.3fr)_minmax(9.25rem,1fr)_auto] md:gap-x-6 lg:grid-cols-[6rem_minmax(0,1fr)] lg:gap-x-5 xl:grid-cols-[6rem_minmax(0,1.3fr)_minmax(9.25rem,1fr)_auto] xl:gap-x-6">
+          <div className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-md bg-surface-sunken p-2">
             {product.art ? <RosetteArt spec={product.art} label={`${product.name}, ${product.variant ?? ""}`} className="h-full w-auto" /> : <Icon name="trophy" size={40} className="text-fg-muted" />}
           </div>
 
           <div className="min-w-0">
-            <h3 className="text-card-title">
+            <h3 className="text-card-title leading-tight">
               <Link href={product.href} className="no-underline hover:underline">
                 {product.name}
               </Link>
             </h3>
-            <p className="ds-numeric mt-0.5 text-body-sm text-fg-muted">Item no: {product.articleNumber}</p>
-            <ul className="mt-1 text-body-sm text-fg-secondary">
-              {product.specs.map((s) => (
-                <li key={s}>{s}</li>
+            <p className="mt-1 text-body-sm text-fg-secondary">
+              <span className="ds-numeric whitespace-nowrap text-fg-muted">Item no. {product.articleNumber}</span>
+              {[...product.specs, product.variant].filter(Boolean).map((s) => (
+                /* Each spec stays whole; the plain space before it is where a line may break. */
+                <Fragment key={s}>
+                  {" "}
+                  <span className="whitespace-nowrap">
+                    <span aria-hidden="true" className="pr-1.5 text-fg-muted">
+                      ·
+                    </span>
+                    {s}
+                  </span>
+                </Fragment>
               ))}
-              {product.variant ? <li>{product.variant}</li> : null}
-            </ul>
-            <div className="mt-3 flex items-center gap-4">
+            </p>
+            <div className="mt-1 flex items-center gap-4">
               <Link href={editHref} className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-semibold text-fg-link no-underline hover:underline">
                 <Icon name="pen" size={16} />
                 Edit
@@ -84,12 +96,13 @@ export function CartLineCard({ line, pending, error, compatibleOthers, editHref,
             </div>
           </div>
 
-          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-6 gap-y-3 sm:col-span-2 lg:col-span-1 lg:grid-cols-1 lg:justify-items-end">
-            <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+          {/* A row of its own when narrow; "contents" at md and xl so quantity and price become grid columns 3 and 4. */}
+          <div className="col-span-2 flex items-start justify-between gap-4 sm:col-span-1 sm:col-start-2 md:contents lg:col-start-2 lg:flex xl:contents">
+            <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0 md:justify-self-center lg:justify-self-auto xl:justify-self-center">
               <QuantityStepper label={`Quantity, ${product.name}`} hideLabel value={line.quantity} min={product.minQuantity} max={product.maxQuantity} onChange={onQuantity} />
             </fieldset>
-            <div className="text-right">
-              <p className="ds-numeric text-body-sm text-fg-muted">{formatMoney(line.unitPrice)} each</p>
+            <div className="text-right md:min-w-[6.5rem] lg:min-w-0 xl:min-w-[6.5rem]">
+              <p className="ds-numeric whitespace-nowrap text-body-sm text-fg-muted">{formatMoney(line.unitPrice)} each</p>
               <p className="ds-numeric text-price text-fg">{formatMoney(total)}</p>
               <p className="text-caption text-fg-muted">Excl. VAT</p>
             </div>
@@ -111,58 +124,60 @@ export function CartLineCard({ line, pending, error, compatibleOthers, editHref,
         ) : null}
 
         {product.acceptsLogo ? (
-          <div className="mt-4 grid gap-4 border-t border-line pt-4 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
-            <div>
-              <p className="text-label text-fg">Logo / motif</p>
-              {logo ? (
-                <div className="mt-2 flex items-start gap-3">
+          /*
+           * One compact row when it fits: label, artwork, actions. The artwork keeps a minimum width, so when the row is
+           * narrow (phones, and the cart column at 1024–1279px) the actions move together to the next line instead of
+           * squeezing the name. On phones the actions take their own line, with "Apply to …" last so it never sits alone.
+           */
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-3">
+            <p className="w-28 flex-none text-label text-fg">Logo / motif</p>
+            {logo ? (
+              <>
+                <div className="flex min-w-[11rem] flex-1 items-center gap-3">
                   <LogoThumb logo={logo} />
                   <div className="min-w-0">
                     <p className="truncate text-body-sm font-semibold text-fg">{logo.label}</p>
-                    <p className="text-caption text-fg-muted">Prints in {printColourName(logo.colour).toLowerCase()}</p>
-                    <LogoMotifDialog
-                      productName={product.name}
-                      applied={logo}
-                      onApply={onLogo}
-                      trigger={(open) => (
-                        <button type="button" onClick={open} className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-semibold text-fg-link hover:underline">
-                          <Icon name="upload" size={16} />
-                          Change logo / motif
-                        </button>
-                      )}
-                    />
-                    <button type="button" onClick={() => onLogo(null)} className="flex min-h-11 items-center gap-1.5 text-body-sm font-semibold text-fg-link hover:underline">
-                      <Icon name="trash" size={16} />
-                      Remove logo / motif
-                    </button>
+                    <p className="whitespace-nowrap text-caption text-fg-muted">Full colour print (CMYK)</p>
                   </div>
                 </div>
-              ) : (
-                <div className="mt-2">
+                <div className="flex w-full flex-wrap items-center gap-x-4 sm:ml-auto sm:w-auto sm:flex-none">
+                  {matchingOthers > 0 ? (
+                    <button type="button" onClick={onApplyLogoToAll} className="order-last inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-body-sm font-semibold text-fg-link hover:underline sm:order-none">
+                      <Icon name="copy" size={16} />
+                      Apply to {matchingOthers} matching {matchingOthers === 1 ? "item" : "items"}
+                      <span className="sr-only">: use {logo.label} on the other rosettes in your cart</span>
+                    </button>
+                  ) : null}
                   <LogoMotifDialog
                     productName={product.name}
+                    applied={logo}
                     onApply={onLogo}
                     trigger={(open) => (
-                      <Button variant="outline" size="md" iconStart="image" onClick={open}>
-                        Choose logo / motif
-                      </Button>
+                      <button type="button" onClick={open} className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-semibold text-fg-link hover:underline">
+                        <Icon name="upload" size={16} />
+                        Change<span className="sr-only"> logo or motif</span>
+                      </button>
                     )}
                   />
+                  <button type="button" onClick={() => onLogo(null)} className="inline-flex min-h-11 items-center gap-1.5 text-body-sm font-semibold text-fg-link hover:underline">
+                    <Icon name="trash" size={16} />
+                    Remove<span className="sr-only"> logo or motif</span>
+                  </button>
                 </div>
-              )}
-            </div>
-            {logo ? (
-              <div className="grid gap-2">
-                <PrintColourPicker name={`print-colour-${line.id}`} legend="Print colour on centre disc" size="sm" value={logo.colour} onChange={onColour} />
-                <p className="sr-only" aria-live="polite">{`Print colour: ${printColourName(logo.colour)}`}</p>
-                {product.logoColourCompatible && compatibleOthers > 0 ? (
-                  <Button variant="text" size="sm" onClick={onApplyColourToAll} className="justify-self-start">
-                    Apply this colour to {compatibleOthers} other compatible {compatibleOthers === 1 ? "row" : "rows"}
-                  </Button>
-                ) : null}
-              </div>
+              </>
             ) : (
-              <p className="self-end pb-2 text-body-sm text-fg-muted">Add a logo or motif to print on the centre disc, then choose its colour.</p>
+              <>
+                <p className="min-w-[12rem] flex-1 text-body-sm text-fg-muted">Add a logo or motif to print on the centre disc.</p>
+                <LogoMotifDialog
+                  productName={product.name}
+                  onApply={onLogo}
+                  trigger={(open) => (
+                    <Button variant="outline" iconStart="image" onClick={open}>
+                      Choose logo / motif
+                    </Button>
+                  )}
+                />
+              </>
             )}
           </div>
         ) : null}

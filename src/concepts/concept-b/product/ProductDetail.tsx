@@ -145,7 +145,7 @@ function ProductView({ page, designParam, failAdd }: { page: ProductPage; design
         variant: variant.name,
         art,
         acceptsLogo: rules.logo.accepted,
-        logoColourCompatible: rules.logo.accepted,
+        logoShareable: rules.logo.accepted,
         minQuantity: rules.quantity.min,
         maxQuantity: rules.quantity.max,
       },

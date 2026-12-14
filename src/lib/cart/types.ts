@@ -44,8 +44,8 @@ export interface CartLineProduct {
   art?: RosetteArtSpec;
   /** Only products that take a printed logo/motif show the logo controls. */
   acceptsLogo: boolean;
-  /** Whether "apply this colour to all rows" may change this product's logo colour. */
-  logoColourCompatible: boolean;
+  /** Whether "Apply to all" in the cart may give this product the same logo/motif as another line. */
+  logoShareable: boolean;
   minQuantity: number;
   maxQuantity: number;
 }
