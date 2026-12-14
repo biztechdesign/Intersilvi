@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Dialog, Icon, QuantityStepper, Skeleton, Spinner, StateMessage, TextInput, cx, useToast } from "@/design-system";
+import { Alert, Button, Dialog, Icon, IconButton, QuantityStepper, Skeleton, Spinner, StateMessage, TextInput, cx, useToast } from "@/design-system";
 import { RosetteArt } from "@/components/art/RosetteArt";
 import { RosetteSwatch } from "@/components/art/RosetteSwatch";
 import { cartAdapter } from "@/lib/cart/adapter";
@@ -12,16 +12,38 @@ import type { RosetteArtSpec } from "@/lib/commerce/types";
 import { formatMoney } from "@/lib/format";
 import type { StockProductDetail } from "@/lib/product/types";
 import { BASE } from "../base";
-import { ActionMenu } from "./ActionMenu";
 import { CellError, ColoursCell, ExtrasCell, LogoCell, TextsCell } from "./LineCells";
-import { CUTS, TASSELS, catalogue, duplicateLine, isOrderable, newLine, plural, priceOf, problemsOf, productOf, readOrder, searchProducts, writeOrder, type QuickLine } from "./model";
+import {
+  PARTS,
+  catalogue,
+  claspName,
+  cutName,
+  isOrderable,
+  newLine,
+  partLabel,
+  partsArt,
+  partsStarted,
+  plural,
+  priceOf,
+  problemsOf,
+  productOf,
+  readOrder,
+  searchProducts,
+  tasselName,
+  textsTotal,
+  writeOrder,
+  type Parts,
+  type QuickLine,
+} from "./model";
 
 /**
- * Desktop columns (from 1280px): product, colours, logo/motif, texts, extras, quantity, subtotal, actions.
- * Product gets the most room so names stay on one line where they can; the optional columns share the rest evenly.
- * Quantity is exactly the stepper's width. Below 1280px each item is a card.
+ * Desktop columns (from 1280px), as in the client's v4 reference: row number, article no., product, colours & patterns,
+ * logo/motif, texts, extras, quantity, subtotal, remove. The article number gets its own column from 1536px; narrower,
+ * it sits under the product name so the product keeps room. The quantity column is exactly the stepper's width. Below
+ * 1280px each item is a card.
  */
-const COLS = "xl:grid-cols-[minmax(12.5rem,1.3fr)_minmax(10rem,1.05fr)_minmax(10.25rem,1.1fr)_minmax(7.75rem,0.85fr)_minmax(7.75rem,0.85fr)_9.25rem_minmax(5.5rem,0.55fr)_2.75rem]";
+const COLS =
+  "xl:grid-cols-[1.75rem_minmax(9.5rem,1.3fr)_minmax(12.25rem,1.2fr)_minmax(7.5rem,0.9fr)_minmax(7.5rem,0.85fr)_minmax(7.5rem,0.85fr)_9.25rem_minmax(5.25rem,0.5fr)_2.25rem] 2xl:grid-cols-[1.75rem_5.5rem_minmax(10rem,1.3fr)_minmax(12.25rem,1.2fr)_minmax(7.5rem,0.9fr)_minmax(7.5rem,0.85fr)_minmax(7.5rem,0.85fr)_9.25rem_minmax(5.25rem,0.5fr)_2.25rem]";
 
 const SEARCH_ID = "quickorder-search";
 const focusSearch = () => {
@@ -33,14 +55,15 @@ const focusSearch = () => {
   el?.focus({ preventScroll: true });
 };
 
+/** The product's own default look, or the configured parts once the customer has chosen any colour. */
 const artFor = (p: StockProductDetail, line?: QuickLine): RosetteArtSpec => {
-  const v = p.variants.find((x) => x.id === line?.variantId) ?? p.variants[0]!;
-  const c = p.centreColours.find((x) => x.id === line?.centreId);
+  if (line && partsStarted(line.parts)) return partsArt(p, line.parts);
+  const v = p.variants[0]!;
   return {
     shape: p.art?.shape ?? "classic",
     rings: v.rings,
     tails: [v.rings[0], v.rings[1], v.rings[0]],
-    centre: c?.ribbon ?? v.previewCentre,
+    centre: v.previewCentre,
     centreLabel: p.art?.centreLabel,
   };
 };
@@ -54,15 +77,17 @@ function hash(s: string) {
 
 function toCartLine(line: QuickLine): CartLine {
   const p = productOf(line);
-  const v = p.variants.find((x) => x.id === line.variantId)!;
-  const c = p.centreColours.find((x) => x.id === line.centreId);
-  const specs = [`Ø ${p.diameterCm} cm`, `Length ${p.lengthCm} cm`, ...(c ? [`Centre disc: ${c.name}`] : [])];
-  if (line.texts.length) specs.push(`Texts: ${line.texts.length} (${line.texts.slice(0, 2).join(", ")}${line.texts.length > 2 ? ", …" : ""})`);
-  if (line.tassel !== "none") specs.push(`Tassel: ${TASSELS.find((t) => t.id === line.tassel)!.name}`);
-  if (line.cut !== "v-cut") specs.push(`Ribbon cut: ${CUTS.find((x) => x.id === line.cut)!.name}`);
-  const key = hash([line.texts.join("|"), line.tassel, line.cut, line.logo?.label ?? "", line.logo?.colour ?? ""].join("#"));
+  const partsText = PARTS.map((x) => `${x.name}: ${partLabel(line.parts[x.id])}`);
+  const specs = [`Ø ${p.diameterCm} cm`, `Length ${p.lengthCm} cm`, ...partsText];
+  if (line.texts.length) specs.push(`Texts: ${line.texts.map((t) => `${t.text} ×${t.quantity}`).join(", ")}`);
+  if (line.tassel !== "none") specs.push(`Tassel: ${tasselName(line.tassel)}`);
+  if (line.clasp !== "none") specs.push(`Clasp: ${claspName(line.clasp)}`);
+  if (line.cut !== "standard") specs.push(`Ribbon cut: ${cutName(line.cut)}`);
+  const partsKey = PARTS.map((x) => `${line.parts[x.id].colour}/${line.parts[x.id].pattern ?? ""}`).join(",");
+  const key = hash([partsKey, line.texts.map((t) => `${t.text}*${t.quantity}`).join("|"), line.tassel, line.clasp, line.cut, line.logo?.label ?? "", line.logo?.colour ?? ""].join("#"));
+  const variantName = PARTS.map((x) => partLabel(line.parts[x.id])).join(" / ");
   return {
-    id: `qo-${p.id}-${v.id}-${c?.id ?? "none"}-${key}`,
+    id: `qo-${p.id}-${key}`,
     quantity: line.quantity,
     unitPrice: priceOf(p),
     logo: line.logo,
@@ -72,7 +97,7 @@ function toCartLine(line: QuickLine): CartLine {
       kind: "rosette",
       href: p.href,
       specs,
-      variant: v.name,
+      variant: "Colour & pattern per part",
       art: artFor(p, line),
       acceptsLogo: p.rules.logo.accepted,
       logoColourCompatible: true,
@@ -81,10 +106,8 @@ function toCartLine(line: QuickLine): CartLine {
     },
     configuration: {
       productId: p.id,
-      variantId: v.id,
-      variantName: v.name,
-      centreColourId: c?.id,
-      centreColourName: c?.name,
+      variantId: `parts-${hash(partsKey)}`,
+      variantName,
       sku: p.articleNumber,
     },
   };
@@ -92,14 +115,23 @@ function toCartLine(line: QuickLine): CartLine {
 
 /** PROTOTYPE first visit only: one finished and one unfinished item, so both states can be reviewed. */
 function seedLines(): QuickLine[] {
-  const a = {
+  const a: QuickLine = {
     ...newLine(catalogue[0]!.id),
-    variantId: "blue-yellow",
-    centreId: "gold",
-    texts: ["Class 1 – Novice", "Class 2 – Elementary", "Class 3 – Medium"],
+    parts: {
+      rosette: { colour: "purple", pattern: "stars" },
+      middle: { colour: "white" },
+      centre: { colour: "gold" },
+      ribbon: { colour: "light-blue", pattern: "stripes" },
+    },
+    texts: [
+      { text: "Class 1 – Novice", quantity: 25 },
+      { text: "Class 2 – Elementary", quantity: 25 },
+      { text: "Class 3 – Medium", quantity: 25 },
+    ],
     quantityFromTexts: true,
-    quantity: 3,
-    tassel: "gold" as const,
+    quantity: 75,
+    tassel: "gold",
+    cut: "v-cut",
   };
   const b = { ...newLine(catalogue[5]!.id), quantity: 10 };
   return [a, b];
@@ -288,7 +320,10 @@ function QuantityCell({ line, update, showErrors }: { line: QuickLine; update: (
     return (
       <div className="grid justify-items-start gap-1.5">
         <span className="text-label text-fg-secondary xl:sr-only">Quantity</span>
-        <output aria-label={`Quantity ${line.quantity}, calculated from texts`} className="ds-numeric inline-flex h-11 items-stretch overflow-hidden rounded-input border border-line bg-surface-alt text-body font-semibold text-fg">
+        <output
+          aria-label={`Quantity ${line.quantity}, calculated from texts`}
+          className="ds-numeric inline-flex h-11 items-stretch overflow-hidden rounded-input border border-line bg-surface-alt text-body font-semibold text-fg"
+        >
           <span className="grid w-11 place-items-center text-fg-secondary" aria-hidden="true">
             <Icon name="lock" size={16} />
           </span>
@@ -307,60 +342,88 @@ function QuantityCell({ line, update, showErrors }: { line: QuickLine; update: (
   return (
     <div className="grid justify-items-start gap-1 [&_label]:text-fg-secondary xl:[&_label]:sr-only">
       <QuantityStepper id={id} label="Quantity" value={line.quantity} min={min} max={max} onChange={(n) => update({ quantity: n })} />
-      {showErrors && bad ? <CellError id={`${id}-err`}>{`Enter ${min}–${max}`}</CellError> : null}
+      {showErrors && bad ? (
+        <CellError id={`${id}-err`}>{`Enter ${min}–${max}`}</CellError>
+      ) : line.texts.length ? (
+        <button
+          type="button"
+          onClick={() =>
+            update({
+              quantityFromTexts: true,
+              quantity: textsTotal(line.texts),
+            })
+          }
+          className="text-caption font-semibold text-fg-link underline underline-offset-2 hover:no-underline"
+        >
+          {`Use text total (${textsTotal(line.texts)})`}
+        </button>
+      ) : (
+        <span className="text-caption text-fg-secondary">Set manually</span>
+      )}
     </div>
   );
 }
 
-function LineRow({ line, showErrors, update, duplicate, remove }: { line: QuickLine; showErrors: boolean; update: (patch: Partial<QuickLine>) => void; duplicate: () => void; remove: () => void }) {
+function LineRow({
+  line,
+  index,
+  above,
+  showErrors,
+  update,
+  remove,
+}: {
+  line: QuickLine;
+  index: number;
+  above?: Parts;
+  showErrors: boolean;
+  update: (patch: Partial<QuickLine>) => void;
+  remove: () => void;
+}) {
   const p = productOf(line);
   const problems = problemsOf(line);
   const flagged = showErrors && problems.length > 0;
   const unavailable = problems.includes("unavailable");
-  const menu = (
-    <ActionMenu
-      label={`Actions for ${p.name}`}
-      actions={[
-        { label: "Duplicate item", icon: "copy", onSelect: duplicate },
-        {
-          label: "Remove item",
-          icon: "trash",
-          onSelect: remove,
-          destructive: true,
-        },
-      ]}
-    />
-  );
+  const removeButton = <IconButton icon="close" variant="outline" size="sm" label={`Remove ${p.name}`} onClick={remove} />;
   return (
     <li
       id={`item-${line.key}`}
-      aria-label={p.name}
+      aria-label={`${index + 1}. ${p.name}`}
       className={cx(
         "grid scroll-mt-48 gap-4 border-b border-line px-4 py-5 transition-colors duration-fast last:border-b-0 sm:px-6 xl:items-start xl:gap-x-3 xl:gap-y-0 xl:px-5 xl:py-4 xl:hover:bg-surface-alt xl:focus-within:bg-surface-alt",
         COLS,
         flagged && "shadow-[inset_3px_0_0_rgb(var(--ds-color-status-error))]",
       )}
     >
-      {/* Product: name first, article number and unit price quieter. The picture follows the chosen colours. */}
-      {/* The 56px picture is centred on the 44px control line (-6px), so it lines up with the controls beside it. */}
+      {/* Row number and article number: their own columns on desktop, as in the reference. */}
+      <span aria-hidden="true" className="ds-numeric hidden h-7 w-7 place-items-center self-start rounded-sm bg-action-primary text-caption font-bold text-fg-inverse xl:mt-2 xl:grid">
+        {index + 1}
+      </span>
+      <span className="ds-numeric hidden self-start truncate rounded-sm bg-surface-alt px-2 py-1 text-caption font-semibold text-fg 2xl:mt-2 2xl:block" title={p.articleNumber}>
+        {p.articleNumber}
+      </span>
+
+      {/* Product: name first, unit price quieter. The picture follows the chosen colours. */}
       <div className="flex min-w-0 items-start gap-3">
-        <a href={`${BASE}${p.href}`} tabIndex={-1} aria-hidden="true" className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-md bg-surface-sunken p-1 xl:-mt-1.5">
+        <span aria-hidden="true" className="ds-numeric mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-sm bg-action-primary text-caption font-bold text-fg-inverse xl:hidden">
+          {index + 1}
+        </span>
+        <a href={`${BASE}${p.href}`} tabIndex={-1} aria-hidden="true" className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-md bg-surface-sunken p-1 xl:-mt-0.5">
           <RosetteArt spec={artFor(p, line)} className="h-full w-auto" />
         </a>
         <div className="min-w-0 flex-1">
-          <a href={`${BASE}${p.href}`} className="text-body font-semibold leading-snug text-fg no-underline hover:underline">
+          <a href={`${BASE}${p.href}`} className="text-body-sm font-semibold leading-snug text-fg no-underline hover:underline">
             {p.name}
           </a>
-          <p className="ds-numeric mt-0.5 text-caption text-fg-secondary">Art. no. {p.articleNumber}</p>
-          <p className="ds-numeric text-body-sm text-fg">{formatMoney(priceOf(p))} / piece</p>
+          <p className="ds-numeric mt-0.5 text-caption text-fg-secondary 2xl:hidden">Art. no. {p.articleNumber}</p>
+          <p className="ds-numeric text-body-sm font-semibold text-fg">{formatMoney(priceOf(p))} / piece</p>
           {unavailable ? <CellError id={`unavail-${line.key}`}>This product is currently unavailable.</CellError> : null}
         </div>
-        <div className="-mr-2 -mt-1 xl:hidden">{menu}</div>
+        <div className="xl:hidden">{removeButton}</div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 xl:contents">
-        <Cell label="Colours">
-          <ColoursCell line={line} update={update} showErrors={showErrors} />
+        <Cell label="Colours & patterns">
+          <ColoursCell line={line} above={above} update={update} showErrors={showErrors} />
         </Cell>
         <Cell label="Logo / motif">
           <LogoCell line={line} update={update} />
@@ -381,98 +444,8 @@ function LineRow({ line, showErrors, update, duplicate, remove }: { line: QuickL
         </div>
       </div>
 
-      <div className="hidden justify-end xl:flex">{menu}</div>
+      <div className="hidden justify-end xl:flex xl:pt-1">{removeButton}</div>
     </li>
-  );
-}
-
-/* ---------- Order summary ---------- */
-
-/**
- * Order summary with the one primary action. It sticks to the bottom of the screen while the customer works on a long
- * order and settles under the list at the end, so it never covers the footer. While it is stuck, the help launcher
- * moves up (--ds-bottom-bar) so the two never overlap. Dialogs open in the top layer, above it.
- */
-function OrderSummary({ items, pieces, subtotal, busy, onSubmit }: { items: number; pieces: number; subtotal: number; busy: boolean; onSubmit: () => void }) {
-  const bar = useRef<HTMLDivElement>(null);
-  const sentinel = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState(false);
-
-  useEffect(() => {
-    const s = sentinel.current;
-    if (!s) return;
-    const io = new IntersectionObserver(([e]) => setStuck(!!e && !e.isIntersecting && e.boundingClientRect.top > 0), { threshold: 0 });
-    io.observe(s);
-    return () => io.disconnect();
-  }, []);
-
-  /* Keep the help launcher just above the bar whenever the bar is where the launcher would sit (the bottom 72px of the
-     screen), stuck or settling into place, so it never covers "Add all to cart". */
-  useEffect(() => {
-    const root = document.documentElement.style;
-    let frame = 0;
-    const place = () => {
-      frame = 0;
-      const r = bar.current?.getBoundingClientRect();
-      const h = window.innerHeight;
-      const lift = r && r.top < h && r.bottom > h - 72 ? Math.round(h - r.top + 12) : 0;
-      root.setProperty("--ds-bottom-bar", `${lift}px`);
-    };
-    const queue = () => (frame ||= requestAnimationFrame(place));
-    place();
-    window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("resize", queue);
-    /* The bar also moves without a scroll when the page above it changes height (an alert, an added or removed item). */
-    const ro = new ResizeObserver(queue);
-    ro.observe(document.body);
-    if (bar.current) ro.observe(bar.current);
-    return () => {
-      ro.disconnect();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", queue);
-      window.removeEventListener("resize", queue);
-      root.setProperty("--ds-bottom-bar", "0px");
-    };
-  }, []);
-
-  return (
-    <>
-      <div ref={bar} className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-sticky">
-        <section
-          aria-labelledby="order-summary-title"
-          className={cx(
-            "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3 transition-shadow duration-base sm:flex-nowrap sm:gap-x-8 sm:px-6 sm:py-4",
-            stuck ? "shadow-lg" : "shadow-xs",
-          )}
-        >
-          <h2 id="order-summary-title" className="sr-only">
-            Order summary
-          </h2>
-          {/* Left: what is in the order, then the amount. Right: the one action and what happens next. */}
-          <div className="min-w-0">
-            <p className="ds-numeric text-caption text-fg-secondary sm:text-body-sm">
-              {plural(items, "item")} · {plural(pieces, "piece")}
-            </p>
-            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-body-sm text-fg-secondary max-sm:sr-only">Subtotal excl. VAT</span>
-              <span className="ds-numeric text-h5 text-fg sm:text-h3" aria-live="polite">
-                {formatMoney({ amount: subtotal, currency: "SEK" })}
-              </span>
-              <span className="text-caption text-fg-secondary sm:hidden" aria-hidden="true">
-                excl. VAT
-              </span>
-            </p>
-          </div>
-          <div className="flex flex-none flex-col items-end gap-1.5 max-sm:contents">
-            <Button variant="accent" size="lg" iconStart="bag" loading={busy} onClick={onSubmit} className="flex-none sm:min-w-[15rem]">
-              Add all to cart
-            </Button>
-            <p className={cx("text-caption text-fg-secondary max-sm:basis-full", stuck && "max-sm:hidden")}>Review your order before checkout.</p>
-          </div>
-        </section>
-      </div>
-      <div ref={sentinel} aria-hidden="true" className="h-px" />
-    </>
   );
 }
 
@@ -519,13 +492,6 @@ export function QuickOrderPage() {
     setAnnounce(`${p.name} added. ${plural(lines!.length + 1, "item")} in your order.`);
   }
 
-  function duplicate(index: number) {
-    const copy = duplicateLine(lines![index]!);
-    setLines((ls) => [...ls!.slice(0, index + 1), copy, ...ls!.slice(index + 1)]);
-    setAnnounce(`${productOf(copy).name} duplicated below the original.`);
-    focusLater(`item-${copy.key}`);
-  }
-
   function remove(index: number) {
     const gone = lines![index]!;
     const name = productOf(gone).name;
@@ -564,7 +530,7 @@ export function QuickOrderPage() {
         block: "center",
       });
       const firstProblem = problemsOf(first)[0];
-      const target = firstProblem === "colours" || firstProblem === "centre" ? document.getElementById(`colours-${first.key}`) : row?.querySelector<HTMLElement>("input, button");
+      const target = firstProblem === "colours" ? document.getElementById(`colours-${first.key}`) : row?.querySelector<HTMLElement>("input, button");
       target?.focus({ preventScroll: true });
       return;
     }
@@ -580,7 +546,9 @@ export function QuickOrderPage() {
         setLines((ls) => ls!.filter((l) => !added.includes(l.key)));
         setNotice({
           title: "We couldn't add your order to the cart. Please try again.",
-          body: added.length ? `${plural(added.length, "item")} ${added.length === 1 ? "was" : "were"} added to your cart and removed from this list. The other items are kept here.` : "Your order and all its choices are kept here.",
+          body: added.length
+            ? `${plural(added.length, "item")} ${added.length === 1 ? "was" : "were"} added to your cart and removed from this list. The other items are kept here.`
+            : "Your order and all its choices are kept here.",
         });
         submitting.current = false;
         setBusy(false);
@@ -614,55 +582,73 @@ export function QuickOrderPage() {
 
         {lines.length ? (
           <>
-            <div aria-hidden="true" className={cx("hidden gap-x-3 border-b border-line px-5 py-3 text-label text-fg-secondary xl:grid", COLS)}>
+            <div aria-hidden="true" className={cx("hidden gap-x-3 border-b border-line bg-surface-alt px-5 py-3 text-label text-fg-secondary xl:grid", COLS)}>
+              <span>#</span>
+              <span className="hidden 2xl:block">Art. no.</span>
               <span>Product</span>
-              <span>Colours</span>
+              <span>Colours & patterns</span>
               <span>Logo / motif</span>
               <span>Texts</span>
               <span>Extras</span>
               <span>Quantity</span>
               <span className="text-right">Subtotal</span>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">Remove</span>
             </div>
             <ul aria-label="Order items">
               {lines.map((l, i) => (
-                <LineRow key={l.key} line={l} showErrors={showErrors} update={update(l.key)} duplicate={() => duplicate(i)} remove={() => remove(i)} />
+                <LineRow key={l.key} line={l} index={i} above={lines[i - 1]?.parts} showErrors={showErrors} update={update(l.key)} remove={() => remove(i)} />
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line px-4 py-3 sm:px-6 xl:px-5">
-              <Button variant="text" iconStart="plus" onClick={focusSearch}>
-                Add another product
+            {/* Totals line under the rows, then the actions, as in the reference. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line bg-surface-alt px-4 py-3 sm:px-6 xl:px-5">
+              <p className="ds-numeric text-body-sm text-fg-secondary" aria-live="polite">
+                Total: <strong className="text-fg">{plural(pieces, "piece")}</strong> · <strong className="text-fg">{plural(lines.length, "product")}</strong> · Subtotal excl. VAT:{" "}
+                <strong className="text-body text-fg">{formatMoney({ amount: subtotal, currency: "SEK" })}</strong>
+              </p>
+              <Button variant="primary" size="sm" iconStart="plus" onClick={focusSearch}>
+                Add product
               </Button>
-              <Dialog
-                title="Clear all items?"
-                trigger={(open) => (
-                  <Button variant="text" iconStart="trash" onClick={open} disabled={busy} className="!font-normal !text-status-error">
-                    Clear all
-                  </Button>
-                )}
-                footer={(close) => (
-                  <>
-                    <Button variant="outline" onClick={close}>
-                      Cancel
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      onClick={() => {
-                        setLines([]);
-                        setShowErrors(false);
-                        setNotice(null);
-                        setAnnounce("All items cleared.");
-                        close();
-                        focusLater(SEARCH_ID);
-                      }}
-                    >
+            </div>
+            <div className="grid justify-items-end gap-2 border-t border-line px-4 py-5 sm:px-6 xl:px-5">
+              <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row">
+                <Dialog
+                  title="Clear all items?"
+                  trigger={(open) => (
+                    <Button variant="outline" size="lg" iconStart="trash" onClick={open} disabled={busy}>
                       Clear all
                     </Button>
-                  </>
-                )}
-              >
-                <p className="text-body text-fg-secondary">This will remove all products and their configurations from your current Quick order. Your shopping cart is not changed.</p>
-              </Dialog>
+                  )}
+                  footer={(close) => (
+                    <>
+                      <Button variant="outline" onClick={close}>
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        onClick={() => {
+                          setLines([]);
+                          setShowErrors(false);
+                          setNotice(null);
+                          setAnnounce("All items cleared.");
+                          close();
+                          focusLater(SEARCH_ID);
+                        }}
+                      >
+                        Clear all
+                      </Button>
+                    </>
+                  )}
+                >
+                  <p className="text-body text-fg-secondary">This will remove all products and their configurations from your current Quick order. Your shopping cart is not changed.</p>
+                </Dialog>
+                <Button variant="accent" size="lg" iconStart="bag" loading={busy} onClick={addAll} className="sm:min-w-[16rem]">
+                  Add all to cart
+                </Button>
+              </div>
+              <p className="flex items-center gap-1 text-caption text-fg-secondary">
+                <Icon name="arrow-up-right" size={14} />
+                You&rsquo;ll go to the cart, where you can review and complete your order.
+              </p>
             </div>
           </>
         ) : (
@@ -675,8 +661,6 @@ export function QuickOrderPage() {
           {notice.body}
         </Alert>
       ) : null}
-
-      {lines.length ? <OrderSummary items={lines.length} pieces={pieces} subtotal={subtotal} busy={busy} onSubmit={addAll} /> : null}
     </div>
   );
 }

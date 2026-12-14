@@ -8,12 +8,14 @@ import { useAccountStore } from "@/lib/account/store";
 import { formatMoney } from "@/lib/format";
 import { BASE } from "../base";
 import { AccountEmpty, AccountHeading, AccountPanel, PrototypeNote } from "./parts";
+import { OrderStatusBadge, formatDate } from "./RecordViews";
 
 const SHORTCUTS: { href: string; label: string; icon: IconName }[] = [
   { href: "/account/information", label: "Edit personal information", icon: "user" },
   { href: "/account/addresses", label: "Manage addresses", icon: "pin" },
   { href: "/account/orders", label: "View orders", icon: "receipt" },
-  { href: "/account/subscription", label: "Email preferences", icon: "mail" },
+  { href: "/account/order-history", label: "Order history", icon: "clock" },
+  { href: "/account/subscription", label: "Subscription", icon: "mail" },
 ];
 
 /**
@@ -86,11 +88,12 @@ export function Dashboard() {
                   <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
                     <div>
                       <p className="ds-numeric text-body-sm font-semibold">Order {o.number}</p>
-                      <p className="text-caption text-fg-secondary">
-                        {o.date} · {o.statusLabel}
-                      </p>
+                      <p className="ds-numeric text-caption text-fg-secondary">{formatDate(o.date)}</p>
                     </div>
-                    <p className="ds-numeric text-body-sm font-semibold">{formatMoney(o.total)}</p>
+                    <div className="flex items-center gap-3">
+                      <OrderStatusBadge status={o.status} />
+                      <p className="ds-numeric text-body-sm font-semibold">{formatMoney(o.total)}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -127,7 +130,7 @@ export function Dashboard() {
                   <li>
                     <Link href={`${BASE}/account/logos`} className="flex min-h-11 items-center gap-3 rounded-md px-2 text-body-sm font-semibold text-fg no-underline hover:bg-surface-soft">
                       <Icon name="image" size={20} className="text-fg-link" />
-                      My logos ({logos.length})
+                      My logo ({logos.length})
                     </Link>
                   </li>
                 ) : null}

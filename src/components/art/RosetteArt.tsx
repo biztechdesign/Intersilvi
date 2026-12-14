@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { RosetteArtSpec } from "@/lib/commerce/types";
+import type { RibbonPatternId, RosetteArtSpec } from "@/lib/commerce/types";
 import { ribbonHex, ribbonName } from "@/lib/commerce/mock/ribbons";
 import { inkOn, shade } from "./color";
 
@@ -15,6 +15,60 @@ interface RosetteArtProps {
   className?: string;
   /** "head" frames only the pleated rings and centre (no tails), for small swatches. Default: the whole rosette. */
   crop?: "full" | "head";
+  /** Makes each part clickable (mouse only; the caller offers the same choice as real controls). */
+  onPart?: (part: RosettePart) => void;
+  /** Outlines this part, e.g. the one being edited. */
+  activePart?: RosettePart;
+}
+
+/** The clickable parts: outer ring, inner ring, centre button, ribbon tails. */
+export type RosettePart = "ring-0" | "ring-1" | "centre" | "tails";
+
+const TILE = 16;
+
+function starPoints(cx: number, cy: number, r: number) {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    pts.push(`${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join(" ");
+}
+
+/** One tile of a printed pattern, drawn in `ink` over the ribbon colour. */
+export function PatternTile({ id, kind, ink }: { id: string; kind: RibbonPatternId; ink: string }) {
+  return (
+    <pattern id={id} patternUnits="userSpaceOnUse" width={TILE} height={TILE}>
+      <g fill={ink} stroke="none" opacity="0.7">
+        {kind === "stripes" ? <rect x="0" y="0" width="5" height={TILE} /> : null}
+        {kind === "lines" ? <rect x="0" y="7" width={TILE} height="1.6" /> : null}
+        {kind === "dots" ? (
+          <>
+            <circle cx="4" cy="4" r="1.9" />
+            <circle cx="12" cy="12" r="1.9" />
+          </>
+        ) : null}
+        {kind === "stars" ? <polygon points={starPoints(8, 8.5, 4.6)} /> : null}
+        {kind === "hearts" ? <path d="M8 12.5C3.2 9 3.6 4.6 6.1 4.6c1 0 1.6.6 1.9 1.3.3-.7.9-1.3 1.9-1.3 2.5 0 2.9 4.4-1.9 7.9Z" /> : null}
+        {kind === "paws" ? (
+          <>
+            <ellipse cx="8" cy="10.4" rx="2.6" ry="2.1" />
+            <circle cx="4.6" cy="7" r="1.1" />
+            <circle cx="6.8" cy="5.3" r="1.1" />
+            <circle cx="9.2" cy="5.3" r="1.1" />
+            <circle cx="11.4" cy="7" r="1.1" />
+          </>
+        ) : null}
+        {kind === "checks" ? (
+          <>
+            <rect x="0" y="0" width="8" height="8" />
+            <rect x="8" y="8" width="8" height="8" />
+          </>
+        ) : null}
+      </g>
+    </pattern>
+  );
 }
 
 const CX = 100;
@@ -23,7 +77,14 @@ const LIGHT = (-3 * Math.PI) / 4; // light from upper left
 
 type Ring = { outer: number; inner: number; pleats: number; depth: number };
 
-const SHAPES: Record<RosetteArtSpec["shape"], { rings: Ring[]; centre: number; tail: { w: number; len: number; spread: number } }> = {
+const SHAPES: Record<
+  RosetteArtSpec["shape"],
+  {
+    rings: Ring[];
+    centre: number;
+    tail: { w: number; len: number; spread: number };
+  }
+> = {
   classic: {
     rings: [
       { outer: 74, inner: 44, pleats: 30, depth: 7 },
@@ -80,16 +141,28 @@ function tailPoints(w: number, len: number): string {
   return `${x0},${top} ${x1},${top} ${x1},${bottom} ${CX},${bottom - notch} ${x0},${bottom}`;
 }
 
-export function RosetteArt({ spec, label, className, crop = "full" }: RosetteArtProps) {
+export function RosetteArt({ spec, label, className, crop = "full", onPart, activePart }: RosetteArtProps) {
   const uid = useId().replace(/:/g, "");
   const shape = SHAPES[spec.shape];
   const tailCount = spec.tails.length;
   const centreHex = ribbonHex(spec.centre);
   const decorative = !label;
+  const pat = spec.patterns;
+  const patId = (part: RosettePart) => `pat-${part}-${uid}`;
+  const tailPattern = pat?.tails;
+  const ringPattern = (r: number) => pat?.rings?.[r];
+  /* Pointer props for a clickable part. */
+  const hit = (part: RosettePart) =>
+    onPart
+      ? {
+          onClick: () => onPart(part),
+          style: { cursor: "pointer" } as const,
+          "data-part": part,
+        }
+      : {};
+  const outline = (part: RosettePart) => (activePart === part ? { stroke: "#f2c230", strokeWidth: 3, strokeLinejoin: "round" as const } : {});
 
-  const describe =
-    label ??
-    `Rosette in ${spec.rings.map(ribbonName).join(", ").toLowerCase()}`;
+  const describe = label ?? `Rosette in ${spec.rings.map(ribbonName).join(", ").toLowerCase()}`;
 
   return (
     <svg
@@ -112,13 +185,20 @@ export function RosetteArt({ spec, label, className, crop = "full" }: RosetteArt
           <stop offset="0.7" stopColor={centreHex} />
           <stop offset="1" stopColor={shade(centreHex, -0.25)} />
         </radialGradient>
+        {tailPattern && spec.tails[0] ? <PatternTile id={patId("tails")} kind={tailPattern} ink={inkOn(ribbonHex(spec.tails[0]))} /> : null}
+        {shape.rings.map((_, r) => {
+          const kind = ringPattern(r);
+          const id = spec.rings[r] ?? spec.rings[spec.rings.length - 1] ?? spec.centre;
+          return kind ? <PatternTile key={r} id={patId(`ring-${Math.min(r, 1)}` as RosettePart) + `-${r}`} kind={kind} ink={inkOn(ribbonHex(id))} /> : null;
+        })}
+        {pat?.centre ? <PatternTile id={patId("centre")} kind={pat.centre} ink={inkOn(centreHex)} /> : null}
         <filter id={`lift-${uid}`} x="-20%" y="-20%" width="140%" height="140%">
           <feDropShadow dx="0" dy="3" stdDeviation="3.5" floodColor="#0b1530" floodOpacity="0.22" />
         </filter>
       </defs>
 
       {/* Tails, fanned behind the rings */}
-      <g>
+      <g {...hit("tails")}>
         {spec.tails.map((id, i) => {
           const offset = i - (tailCount - 1) / 2;
           const angle = offset * shape.tail.spread;
@@ -127,16 +207,9 @@ export function RosetteArt({ spec, label, className, crop = "full" }: RosetteArt
           return (
             <g key={`${id}-${i}`} transform={`rotate(${angle} ${CX} ${CY})`}>
               <polygon points={tailPoints(shape.tail.w, len)} fill={hex} />
-              <polygon points={tailPoints(shape.tail.w, len)} fill={`url(#tailShade-${uid})`} />
-              <line
-                x1={CX - shape.tail.w / 2 + 2.5}
-                y1={CY}
-                x2={CX - shape.tail.w / 2 + 2.5}
-                y2={CY + len - 2}
-                stroke={shade(hex, 0.3)}
-                strokeOpacity="0.5"
-                strokeWidth="1"
-              />
+              {tailPattern ? <polygon points={tailPoints(shape.tail.w, len)} fill={`url(#${patId("tails")})`} /> : null}
+              <polygon points={tailPoints(shape.tail.w, len)} fill={`url(#tailShade-${uid})`} {...outline("tails")} />
+              <line x1={CX - shape.tail.w / 2 + 2.5} y1={CY} x2={CX - shape.tail.w / 2 + 2.5} y2={CY + len - 2} stroke={shade(hex, 0.3)} strokeOpacity="0.5" strokeWidth="1" />
               {spec.tailText && i === Math.floor((tailCount - 1) / 2) ? (
                 <text
                   x={CX}
@@ -161,16 +234,25 @@ export function RosetteArt({ spec, label, className, crop = "full" }: RosetteArt
       <g filter={`url(#lift-${uid})`}>
         {shape.rings.map((ring, r) => {
           const id = spec.rings[r] ?? spec.rings[spec.rings.length - 1] ?? spec.centre;
+          const part = `ring-${Math.min(r, 1)}` as RosettePart;
+          const kind = ringPattern(r);
+          const paths = ringPaths(ring, ribbonHex(id));
           return (
-            <g key={r}>
-              {ringPaths(ring, ribbonHex(id)).map((p, i) => (
+            <g key={r} {...hit(part)}>
+              {paths.map((p, i) => (
                 <path key={i} d={p.d} fill={p.fill} />
               ))}
+              {kind ? paths.map((p, i) => <path key={`p${i}`} d={p.d} fill={`url(#${patId(part)}-${r})`} />) : null}
+              {activePart === part ? <circle cx={CX} cy={CY} r={ring.outer + ring.depth * 0.45 + 1} fill="none" {...outline(part)} /> : null}
             </g>
           );
         })}
-        <circle cx={CX} cy={CY} r={shape.centre} fill={`url(#badge-${uid})`} />
-        <circle cx={CX} cy={CY} r={shape.centre - 3.5} fill="none" stroke={inkOn(centreHex)} strokeOpacity="0.45" strokeWidth="1" />
+        <g {...hit("centre")}>
+          <circle cx={CX} cy={CY} r={shape.centre} fill={`url(#badge-${uid})`} />
+          {pat?.centre ? <circle cx={CX} cy={CY} r={shape.centre} fill={`url(#${patId("centre")})`} /> : null}
+          {activePart === "centre" ? <circle cx={CX} cy={CY} r={shape.centre + 1} fill="none" {...outline("centre")} /> : null}
+        </g>
+        <circle cx={CX} cy={CY} r={shape.centre - 3.5} fill="none" stroke={inkOn(centreHex)} strokeOpacity="0.45" strokeWidth="1" pointerEvents="none" />
         {spec.centreLabel ? (
           <text
             x={CX}
@@ -180,6 +262,7 @@ export function RosetteArt({ spec, label, className, crop = "full" }: RosetteArt
             fill={inkOn(centreHex)}
             fontFamily="inherit"
             fontWeight="700"
+            pointerEvents="none"
             fontSize={spec.centreLabel.length > 2 ? 17 : 26}
             letterSpacing={spec.centreLabel.length > 2 ? 0.5 : 0}
           >

@@ -14,6 +14,8 @@ const SYMBOLS = {
   "chevron-up": "expand_less",
   "chevron-left": "chevron_left",
   "chevron-right": "chevron_right",
+  "first-page": "first_page",
+  "last-page": "last_page",
   "arrow-right": "arrow_forward",
   "arrow-up-right": "arrow_outward",
   check: "check",

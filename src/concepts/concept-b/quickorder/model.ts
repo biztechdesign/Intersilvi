@@ -1,5 +1,6 @@
 import { horseProductDetails } from "@/lib/product/mock";
-import type { Money } from "@/lib/commerce/types";
+import { ribbonColours, ribbonName } from "@/lib/commerce/mock/ribbons";
+import type { Money, RibbonColourId, RibbonPatternId, RosetteArtSpec } from "@/lib/commerce/types";
 import type { StockProductDetail } from "@/lib/product/types";
 import type { AppliedLogo } from "@/lib/cart/types";
 
@@ -17,35 +18,129 @@ export const isOrderable = (p: StockProductDetail) => p.purchasable && !!p.price
 
 export const priceOf = (p: StockProductDetail): Money => p.price.unit ?? { amount: 0, currency: "SEK" };
 
+/* ---------- Colour & pattern per part ---------- */
+
+/** The four parts of a rosette that each take their own colour and pattern, in the order the customer sees them. */
+export const PARTS = [
+  { id: "rosette", name: "Rosette", hint: "Outer pleated ring" },
+  { id: "middle", name: "Middle layer", hint: "Inner pleated ring" },
+  { id: "centre", name: "Centre button", hint: "Disc in the middle" },
+  { id: "ribbon", name: "Ribbon", hint: "Hanging tails" },
+] as const;
+export type PartId = (typeof PARTS)[number]["id"];
+
+export const PATTERNS: { id: RibbonPatternId; name: string }[] = [
+  { id: "stripes", name: "Stripes" },
+  { id: "lines", name: "Fine lines" },
+  { id: "dots", name: "Dots" },
+  { id: "stars", name: "Stars" },
+  { id: "hearts", name: "Hearts" },
+  { id: "paws", name: "Paws" },
+  { id: "checks", name: "Checks" },
+];
+
+export const COLOURS = ribbonColours;
+
+export interface PartStyle {
+  colour?: RibbonColourId;
+  pattern?: RibbonPatternId;
+}
+export type Parts = Record<PartId, PartStyle>;
+
+export const emptyParts = (): Parts => ({
+  rosette: {},
+  middle: {},
+  centre: {},
+  ribbon: {},
+});
+
+export const patternName = (id: RibbonPatternId) => PATTERNS.find((p) => p.id === id)!.name;
+
+/** "Purple · Stars", or "Not chosen". */
+export const partLabel = (s: PartStyle) => (s.colour ? [ribbonName(s.colour), s.pattern ? patternName(s.pattern) : null].filter(Boolean).join(" · ") : "Not chosen");
+
+export const partsDone = (parts: Parts) => PARTS.every((p) => !!parts[p.id].colour);
+export const partsStarted = (parts: Parts) => PARTS.some((p) => !!parts[p.id].colour);
+
+/** The patterned parts as one short line, e.g. "Rosette: Stars · Ribbon: Stripes". */
+export const patternSummary = (parts: Parts) =>
+  PARTS.filter((p) => parts[p.id].pattern)
+    .map((p) => `${p.name}: ${patternName(parts[p.id].pattern!)}`)
+    .join(" · ");
+
+/** Picture of the configured rosette. Unchosen parts are white, so the customer sees what is still blank. */
+export function partsArt(p: StockProductDetail, parts: Parts): RosetteArtSpec {
+  const c = (id: PartId): RibbonColourId => parts[id].colour ?? "white";
+  const rings = p.art?.shape === "luxury" ? [c("rosette"), c("middle"), c("middle")] : [c("rosette"), c("middle")];
+  return {
+    shape: p.art?.shape ?? "classic",
+    rings,
+    tails: [c("ribbon"), c("ribbon"), c("ribbon")],
+    centre: c("centre"),
+    centreLabel: p.art?.centreLabel,
+    patterns: {
+      rings: p.art?.shape === "luxury" ? [parts.rosette.pattern, parts.middle.pattern, parts.middle.pattern] : [parts.rosette.pattern, parts.middle.pattern],
+      centre: parts.centre.pattern,
+      tails: parts.ribbon.pattern,
+    },
+  };
+}
+
+/* ---------- Extras ---------- */
+
 export const TASSELS = [
-  { id: "none", name: "No tassel" },
+  { id: "none", name: "None" },
   { id: "gold", name: "Gold" },
   { id: "silver", name: "Silver" },
-  { id: "matching", name: "Matching ribbon colour" },
+  { id: "white", name: "White" },
+  { id: "black", name: "Black" },
+  { id: "red", name: "Red" },
+  { id: "blue", name: "Blue" },
+  { id: "matching", name: "Matching (chosen by us)" },
+] as const;
+
+export const CLASPS = [
+  { id: "none", name: "None" },
+  { id: "standard", name: "Standard" },
+  { id: "safety-pin", name: "Safety pin" },
+  { id: "clip", name: "Clip" },
+  { id: "magnet", name: "Magnet" },
 ] as const;
 
 export const CUTS = [
+  { id: "standard", name: "None / standard" },
   { id: "v-cut", name: "V-cut" },
-  { id: "straight", name: "Straight" },
-  { id: "fishtail", name: "Fishtail" },
+  { id: "wavy", name: "Wavy cut" },
+  { id: "round", name: "Round cut" },
+  { id: "pointed", name: "Pointed" },
 ] as const;
 
 export type TasselId = (typeof TASSELS)[number]["id"];
+export type ClaspId = (typeof CLASPS)[number]["id"];
 export type CutId = (typeof CUTS)[number]["id"];
+
+/* ---------- Texts ---------- */
+
+/** One printed text and how many rosettes get it. */
+export interface TextVariant {
+  text: string;
+  quantity: number;
+}
 
 export interface QuickLine {
   /** Local key for this page only; the cart line id is built from the configuration when it is added. */
   key: string;
   productId: string;
-  variantId?: string;
-  centreId?: string;
+  /** Colour and optional pattern for each part. */
+  parts: Parts;
   logo?: AppliedLogo;
-  /** Printed texts, one per rosette (e.g. class names or placings). */
-  texts: string[];
-  /** True while the quantity follows the number of texts. The customer can switch back to a manual quantity. */
+  /** Printed texts, each with its own quantity (e.g. "Class 1" × 25). */
+  texts: TextVariant[];
+  /** True while the quantity is the sum of the text quantities. The customer can switch back to a manual quantity. */
   quantityFromTexts: boolean;
   quantity: number;
   tassel: TasselId;
+  clasp: ClaspId;
   cut: CutId;
 }
 
@@ -54,42 +149,48 @@ const key = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice
 export const newLine = (productId: string): QuickLine => ({
   key: key(),
   productId,
+  parts: emptyParts(),
   texts: [],
   quantityFromTexts: false,
   quantity: 1,
   tassel: "none",
-  cut: "v-cut",
+  clasp: "none",
+  cut: "standard",
 });
 
+export const textsTotal = (texts: TextVariant[]) => texts.reduce((n, t) => n + t.quantity, 0);
+
 /** An independent copy: new key, own arrays, so editing the copy never changes the original. */
-export const duplicateLine = (line: QuickLine): QuickLine => ({ ...structuredClone(line), key: key() });
+export const duplicateLine = (line: QuickLine): QuickLine => ({
+  ...structuredClone(line),
+  key: key(),
+});
 
 export const productOf = (line: QuickLine) => catalogue.find((p) => p.id === line.productId)!;
 
-export type Problem = "unavailable" | "colours" | "centre" | "quantity";
+export type Problem = "unavailable" | "colours" | "quantity";
 
 /** What stops the item from going to the cart, in the order the customer meets it in the row. Empty when complete. */
 export function problemsOf(line: QuickLine): Problem[] {
   const p = productOf(line);
   const out: Problem[] = [];
   if (!isOrderable(p)) out.push("unavailable");
-  const v = p.variants.find((x) => x.id === line.variantId);
-  if (!v || !v.available) out.push("colours");
-  if (p.rules.centreColourRequired && !p.centreColours.some((c) => c.id === line.centreId && c.available)) out.push("centre");
+  if (!partsDone(line.parts)) out.push("colours");
   const { min, max } = p.rules.quantity;
   if (line.quantity < min || line.quantity > max) out.push("quantity");
   return out;
 }
 
-const tasselName = (id: TasselId) => TASSELS.find((t) => t.id === id)!.name;
-const cutName = (id: CutId) => CUTS.find((c) => c.id === id)!.name;
+export const tasselName = (id: TasselId) => TASSELS.find((t) => t.id === id)!.name;
+export const claspName = (id: ClaspId) => CLASPS.find((c) => c.id === id)!.name;
+export const cutName = (id: CutId) => CUTS.find((c) => c.id === id)!.name;
 
-/** The extras that differ from the standard rosette, as short labels. The V-cut is standard, so it is not an extra. */
+/** The chosen extras as "Tassel: Gold" labels; "None" / standard choices are left out. */
 export function extrasOf(line: QuickLine): string[] {
   const out: string[] = [];
-  if (line.tassel === "matching") out.push("Tassel in ribbon colour");
-  else if (line.tassel !== "none") out.push(`${tasselName(line.tassel)} tassel`);
-  if (line.cut !== "v-cut") out.push(`${cutName(line.cut)} cut`);
+  if (line.tassel !== "none") out.push(`Tassel: ${tasselName(line.tassel)}`);
+  if (line.clasp !== "none") out.push(`Clasp: ${claspName(line.clasp)}`);
+  if (line.cut !== "standard") out.push(`Cut: ${cutName(line.cut)}`);
   return out;
 }
 
@@ -115,7 +216,7 @@ export async function searchProducts(query: string, limit = 8): Promise<StockPro
  * account), so a refresh, a product page visit or a trip to the cart does not lose it. Nothing is sent anywhere.
  * Uploaded logo previews are object URLs and do not survive a reload; the row then shows a neutral logo mark.
  */
-const STORE_KEY = "intersilvi:quickorder:v1";
+const STORE_KEY = "intersilvi:quickorder:v2";
 
 export function readOrder(): QuickLine[] | null {
   try {

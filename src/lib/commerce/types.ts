@@ -51,7 +51,12 @@ export interface RosetteArtSpec {
   tailText?: string;
   /** Print colour for tailText. Defaults to a legible ink on the tail colour. */
   tailInk?: RibbonColourId;
+  /** Optional printed patterns per part (Quick order "colour & pattern per part"). Missing means plain ribbon. */
+  patterns?: { rings?: (RibbonPatternId | undefined)[]; centre?: RibbonPatternId; tails?: RibbonPatternId };
 }
+
+/** Patterns that can be printed on a rosette part. */
+export type RibbonPatternId = "stripes" | "lines" | "dots" | "stars" | "hearts" | "paws" | "checks";
 
 export interface Product {
   id: string;

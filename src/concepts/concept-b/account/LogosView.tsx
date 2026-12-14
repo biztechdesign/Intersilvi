@@ -34,9 +34,9 @@ export function LogosView() {
 
   return (
     <>
-      <AccountHeading title="My logos" description="Artwork you can use on your rosettes. Upload a logo once and use it again." />
+      <AccountHeading title="My logo" />
       <div className="grid gap-6">
-        <AccountPanel id="logo-library" title="Your logos">
+        <AccountPanel id="logo-library" title="Customer logo listing">
           <div aria-live="polite">{saved ? <Alert tone="success">{saved}</Alert> : null}</div>
           {logos.length === 0 ? (
             <AccountEmpty icon="image" title="No saved logos yet" body="Upload a logo below and it will appear here." />
@@ -59,10 +59,11 @@ export function LogosView() {
                       {l.parent} · {colourSummary(l)}
                     </p>
                     {l.colours?.length ? (
-                      <ul aria-label="Colours" className="mt-1.5 flex flex-wrap gap-1">
+                      <ul aria-label="Colours" className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
                         {l.colours.map((hex, i) => (
-                          <li key={i} title={hex} className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgb(11_29_64/0.2)]" style={{ background: hex }}>
-                            <span className="sr-only">{hex}</span>
+                          <li key={i} className="ds-numeric flex items-center gap-1.5 text-caption text-fg-secondary">
+                            <span aria-hidden="true" className="h-4 w-4 rounded-full shadow-[inset_0_0_0_1px_rgb(11_29_64/0.2)]" style={{ background: hex }} />
+                            {hex.toUpperCase()}
                           </li>
                         ))}
                       </ul>
@@ -89,9 +90,9 @@ export function LogosView() {
           )}
         </AccountPanel>
 
-        <AccountPanel id="logo-upload" title="Upload a new logo" description={`${uploadRules.extensions.map((e) => e.toUpperCase()).join(", ")} files, up to ${uploadRules.maxSizeMb} MB. You can remove the background and change colours in the next step.`}>
+        <AccountPanel id="logo-upload" title="Upload logo" description={`${uploadRules.extensions.map((e) => e.toUpperCase()).join(", ")} files, up to ${uploadRules.maxSizeMb} MB. You can remove the background and change colours in the next step.`}>
           <div key={resetKey}>
-            <FileUpload id="logo-file" label="Logo file" accept={uploadRules.accept} maxSizeMb={uploadRules.maxSizeMb} onFile={(f) => (setSaved(""), setFile(f))} />
+            <FileUpload id="logo-file" label="Upload logo" accept={uploadRules.accept} maxSizeMb={uploadRules.maxSizeMb} onFile={(f) => (setSaved(""), setFile(f))} />
           </div>
         </AccountPanel>
       </div>

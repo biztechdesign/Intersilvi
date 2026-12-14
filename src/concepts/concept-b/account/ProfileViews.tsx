@@ -61,7 +61,7 @@ export function InformationView() {
 
   return (
     <>
-      <AccountHeading title="Account information" description="Keep your name and email address up to date." />
+      <AccountHeading title="Account information" />
       <div className="grid gap-6">
         <AccountPanel id="acc-personal" title="Personal information">
           <form onSubmit={submit} noValidate className="grid gap-5">
@@ -142,8 +142,8 @@ export function SubscriptionView() {
 
   return (
     <>
-      <AccountHeading title="Email preferences" description="Choose whether you would like to hear from us." />
-      <AccountPanel id="acc-prefs" title="News and inspiration">
+      <AccountHeading title="Subscription" />
+      <AccountPanel id="acc-prefs" title="Subscription option">
         <form
           noValidate
           onSubmit={(e) => {
@@ -158,13 +158,12 @@ export function SubscriptionView() {
             name="subscribe"
             checked={value}
             onChange={(e) => (setValue(e.target.checked), setSaved(false))}
-            label="Send me news, colour inspiration and product updates from Inter Silvi"
-            description="Occasional emails. You can change this at any time. You will still receive emails about your orders."
+            label="General subscription"
           />
-          <div aria-live="polite">{saved ? <Alert tone="success">Your preferences have been saved.</Alert> : null}</div>
+          <div aria-live="polite">{saved ? <Alert tone="success">Your subscription has been saved.</Alert> : null}</div>
           <div>
             <Button type="submit" variant="primary">
-              Save preferences
+              Save
             </Button>
           </div>
         </form>

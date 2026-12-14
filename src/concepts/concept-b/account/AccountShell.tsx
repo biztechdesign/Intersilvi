@@ -8,8 +8,9 @@ import { AUTH_ROUTES } from "@/lib/auth/config";
 import { BASE, HOME } from "../base";
 
 /**
- * Account navigation. Order history is part of My orders and saved designs are part of My designs (filters), so each purpose
- * has one destination. See docs/ACCOUNT.md.
+ * Account navigation, in the order of the client's current site. My orders are web shop orders (with reorder); Order history
+ * is every order on the account, including those taken by phone or email. My saved designs are unfinished designs from the
+ * designer; My designs are finished ones. See docs/ACCOUNT.md.
  */
 export const ACCOUNT_NAV: { href: string; label: string; icon: IconName; exact?: boolean }[] = [
   { href: "/account", label: "Dashboard", icon: "dashboard", exact: true },
@@ -19,8 +20,12 @@ export const ACCOUNT_NAV: { href: string; label: string; icon: IconName; exact?:
   { href: "/account/wishlist", label: "My wishlist", icon: "heart" },
   { href: "/account/reviews", label: "Reviews", icon: "star" },
   { href: "/account/designs", label: "My designs", icon: "draw" },
-  { href: "/account/subscription", label: "Email preferences", icon: "mail" },
-  { href: "/account/logos", label: "My logos", icon: "image" },
+  { href: "/account/saved-designs", label: "My saved designs", icon: "bookmark" },
+  { href: "/account/subscription", label: "Subscription", icon: "mail" },
+  { href: "/account/logos", label: "My logo", icon: "image" },
+  { href: "/account/manage-subaccounts", label: "Manage subaccounts", icon: "groups" },
+  { href: "/account/find-subaccounts", label: "Find subaccounts", icon: "search" },
+  { href: "/account/order-history", label: "Order history", icon: "clock" },
 ];
 
 function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {

@@ -16,3 +16,4 @@ next-env.d.ts
 _shots/
 .next-review/
 .claude/settings.local.json
+.next-alt/
