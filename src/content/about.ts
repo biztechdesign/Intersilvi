@@ -45,6 +45,15 @@ export const about = {
         ],
       },
       { marker: "1992", label: "Inter Silvi AB", text: ["The company changed its name to Inter Silvi AB."] },
+      /* PLACEHOLDER: year and wording to be confirmed by the client (see docs/ABOUT-US-CONTENT.md). */
+      {
+        marker: "2010",
+        label: "Design your own, online",
+        text: [
+          "We launched our own online rosette designer and opened it to everyone.",
+          "Now anyone can design a rosette, preview it and send it straight to our workshop in Osby.",
+        ],
+      },
       { marker: "Today", label: "Made in Osby", text: ["The company and its production are in Osby, in northern Skåne. Our showroom is there too."] },
     ],
   },

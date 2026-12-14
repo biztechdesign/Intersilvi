@@ -5,6 +5,9 @@ Route: `/about-us` (src/app/(site)/about-us/page.tsx). Copy and image keys: src/
 ## Source of facts
 Only the live About page (intersilvi.com/about-us, read 2026-11-30): founded 1982 as a Labrador kennel; rosettes sewn for puppy buyers, then dog clubs, then overtook the kennel; renamed Inter Silvi AB in 1992; company, production and showroom in Osby, northern Skåne; quality and reliability paragraphs.
 
+### Placeholder awaiting client confirmation
+- Story timeline, "2010: Design your own, online": the launch of Inter Silvi's own online rosette designer for public users (built in-house, no partner). The year 2010 and both sentences are placeholders requested on 2026-12-14; replace them with the client's confirmed date and details.
+
 ## Homepage vs About us
 | Topic | Homepage | About us |
 |---|---|---|
