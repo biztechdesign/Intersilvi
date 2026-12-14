@@ -11,7 +11,8 @@ import { motionClass } from "../motion-classes";
 
 export interface TabItem {
   id: string;
-  label: string;
+  /** Text, or markup such as a shorter label for small screens. */
+  label: ReactNode;
   content: ReactNode;
 }
 
@@ -34,7 +35,8 @@ export function Tabs({ items, label, defaultId }: { items: TabItem[]; label: str
 
   return (
     <div className="min-w-0">
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
+      {/* The tabs sit 1px into the border (-mb-px); overflow-y-hidden stops that 1px from drawing a vertical scroll arrow. */}
+      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((t, i) => {
           const selected = t.id === active;
           return (

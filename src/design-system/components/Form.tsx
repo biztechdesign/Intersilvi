@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cx } from "../utils";
 import { Icon } from "./Icon";
 
@@ -131,34 +131,41 @@ function ChoiceLabel({ id, label, description, disabled }: { id?: string; label:
   );
 }
 
-export function Checkbox({ label, description, className, ...props }: ChoiceProps) {
+export function Checkbox({ label, description, className, id, ...props }: ChoiceProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
   return (
     <div className={cx("relative flex items-start gap-3", className)}>
       <span className="relative mt-0.5 flex-none">
-        <input type="checkbox" className={cx(choiceBox, "!mt-0 block rounded-sm")} {...props} />
+        <input type="checkbox" id={inputId} className={cx(choiceBox, "!mt-0 block rounded-sm")} {...props} />
         <Icon name="check" size={14} className="pointer-events-none absolute left-[3px] top-[3px] text-fg-inverse opacity-0 peer-checked:opacity-100" />
       </span>
-      <ChoiceLabel id={props.id} label={label} description={description} disabled={props.disabled} />
+      <ChoiceLabel id={inputId} label={label} description={description} disabled={props.disabled} />
     </div>
   );
 }
 
-export function Radio({ label, description, className, ...props }: ChoiceProps) {
+export function Radio({ label, description, className, id, ...props }: ChoiceProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
   return (
     <div className={cx("relative flex items-start gap-3", className)}>
-      <input type="radio" className={cx(choiceBox, "rounded-full checked:shadow-[inset_0_0_0_3.5px_rgb(var(--ds-color-surface))]")} {...props} />
-      <ChoiceLabel id={props.id} label={label} description={description} disabled={props.disabled} />
+      <input type="radio" id={inputId} className={cx(choiceBox, "rounded-full checked:shadow-[inset_0_0_0_3.5px_rgb(var(--ds-color-surface))]")} {...props} />
+      <ChoiceLabel id={inputId} label={label} description={description} disabled={props.disabled} />
     </div>
   );
 }
 
 /** On/off setting that takes effect immediately. Native checkbox with role="switch". */
-export function Toggle({ label, description, className, ...props }: ChoiceProps) {
+export function Toggle({ label, description, className, id, ...props }: ChoiceProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
   return (
     <div className={cx("flex items-start justify-between gap-4", className)}>
-      <ChoiceLabel id={props.id} label={label} description={description} disabled={props.disabled} />
+      <ChoiceLabel id={inputId} label={label} description={description} disabled={props.disabled} />
       <input
         type="checkbox"
+        id={inputId}
         role="switch"
         className="relative mt-0.5 h-6 w-11 flex-none cursor-pointer appearance-none rounded-full bg-line-strong transition-colors duration-base ease-standard before:absolute before:left-0.5 before:top-0.5 before:h-5 before:w-5 before:rounded-full before:bg-surface before:shadow-xs before:transition-transform before:duration-base before:ease-standard checked:bg-selected checked:before:translate-x-5 disabled:cursor-not-allowed disabled:opacity-50"
         {...props}
