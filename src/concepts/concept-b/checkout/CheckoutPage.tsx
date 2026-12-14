@@ -37,44 +37,78 @@ import { checkoutAdapter } from "@/lib/checkout/adapter";
 import type {
   Address,
   PaymentMethod,
+  PickupPoint,
   ShippingMethod,
 } from "@/lib/checkout/types";
-import { AUTH_ROUTES } from "@/lib/auth/config";
-import { countries, DEFAULT_COUNTRY } from "@/lib/auth/registration";
+import type { Money } from "@/lib/commerce/types";
 import { emailError } from "@/lib/auth/validate";
+import { useAccountStore, type SavedAddress } from "@/lib/account/store";
 import { formatMoney } from "@/lib/format";
 import { BASE, HOME } from "../base";
-import { DiscountCode } from "../cart/CartSidebar";
+import { AddressDialog, type Saved } from "../account/AddressesView";
 
-type AddrErrors = Partial<Record<keyof Address, string>>;
-const EMPTY_ADDRESS: Address = {
-  firstName: "",
-  lastName: "",
-  organisation: "",
-  phone: "",
-  street: "",
-  postalCode: "",
-  city: "",
-  country: DEFAULT_COUNTRY,
-  region: "",
-};
-
-const addressErrors = (a: Address): AddrErrors => ({
-  firstName: a.firstName.trim() ? undefined : "Enter the first name.",
-  lastName: a.lastName.trim() ? undefined : "Enter the last name.",
-  phone: !a.phone.trim()
-    ? "Enter a phone number."
-    : !/^[+()\d\s-]{6,}$/.test(a.phone.trim())
-      ? "Enter a phone number like +46 479 100 70."
-      : undefined,
-  street: a.street.trim() ? undefined : "Enter the street address.",
-  postalCode: a.postalCode.trim() ? undefined : "Enter the postal code.",
-  city: a.city.trim() ? undefined : "Enter the city.",
-  country: a.country ? undefined : "Choose the country.",
+/** The order needs the postal fields only; a second street line travels on the street line. */
+const toAddress = (a: SavedAddress): Address => ({
+  firstName: a.firstName,
+  lastName: a.lastName,
+  organisation: a.organisation,
+  phone: a.phone,
+  street: a.street2 ? `${a.street}, ${a.street2}` : a.street,
+  postalCode: a.postalCode,
+  city: a.city,
+  country: a.country,
+  region: a.region,
 });
 
-const firstKey = (e: AddrErrors) =>
-  (Object.keys(e) as (keyof Address)[]).find((k) => e[k]);
+/** "Shipping" or "Billing" choice on an address card: a radio, so exactly one address is used for each. */
+function UseChip({
+  id,
+  name,
+  label,
+  checked,
+  onChange,
+  who,
+}: {
+  id?: string;
+  name: string;
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+  who: string;
+}) {
+  /* The pill reads at 32px; the label around it keeps the 44px touch target (RESPONSIVE-GUIDELINES). */
+  return (
+    <label className="group -my-1.5 inline-flex min-h-11 cursor-pointer select-none items-center">
+      <input
+        id={id}
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        className="peer sr-only"
+      />
+      <span
+        className={cx(
+          "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-body-sm font-semibold transition-colors duration-fast ease-standard peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus",
+          checked
+            ? "border-selected bg-selected text-fg-inverse"
+            : "border-line bg-surface text-fg-secondary group-hover:border-fg-secondary group-hover:text-fg",
+        )}
+      >
+        {checked ? <Icon name="check" size={14} /> : null}
+        {label}
+      </span>
+      <span className="sr-only"> address: {who}</span>
+    </label>
+  );
+}
+
+/** Prototype only: adds the chosen delivery price to the total. Once connected, the backend's order total replaces this. */
+const withShipping = (total: Money, shipping?: ShippingMethod): Money =>
+  shipping?.price && shipping.price.currency === total.currency
+    ? { ...total, amount: total.amount + shipping.price.amount }
+    : total;
+
 const longDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -113,94 +147,6 @@ function Section({
   );
 }
 
-function AddressFields({
-  prefix,
-  value,
-  errors,
-  onChange,
-  onBlur,
-}: {
-  prefix: string;
-  value: Address;
-  errors: AddrErrors;
-  onChange: (k: keyof Address, v: string) => void;
-  onBlur: (k: keyof Address) => void;
-}) {
-  const f = (
-    k: keyof Address,
-    label: string,
-    extra: { optional?: boolean; attrs?: Record<string, unknown> } = {},
-  ) => {
-    const id = `${prefix}-${k}`;
-    return (
-      <Field id={id} label={label} optional={extra.optional} error={errors[k]}>
-        <TextInput
-          id={id}
-          name={id}
-          required={!extra.optional}
-          value={value[k]}
-          onChange={(e) => onChange(k, e.target.value)}
-          onBlur={() => onBlur(k)}
-          aria-invalid={errors[k] ? true : undefined}
-          aria-describedby={describedBy(id, { error: errors[k] })}
-          {...extra.attrs}
-        />
-      </Field>
-    );
-  };
-  return (
-    <div className="grid gap-5">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {f("firstName", "First name", {
-          attrs: { autoComplete: "given-name" },
-        })}
-        {f("lastName", "Last name", { attrs: { autoComplete: "family-name" } })}
-      </div>
-      {f("organisation", "Company or association", {
-        optional: true,
-        attrs: { autoComplete: "organization" },
-      })}
-      {f("phone", "Phone", {
-        attrs: {
-          type: "tel",
-          inputMode: "tel",
-          autoComplete: "tel",
-          placeholder: "+46 70 123 45 67",
-        },
-      })}
-      {f("street", "Street address", {
-        attrs: { autoComplete: "street-address" },
-      })}
-      <div className="grid gap-5 sm:grid-cols-2">
-        {f("postalCode", "Postal code", {
-          attrs: { autoComplete: "postal-code" },
-        })}
-        {f("city", "City", { attrs: { autoComplete: "address-level2" } })}
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field id={`${prefix}-country`} label="Country" error={errors.country}>
-          <Select
-            id={`${prefix}-country`}
-            name={`${prefix}-country`}
-            autoComplete="country-name"
-            required
-            value={value.country}
-            onChange={(e) => onChange("country", e.target.value)}
-          >
-            {countries.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-        </Field>
-        {f("region", "State / province", {
-          optional: true,
-          attrs: { autoComplete: "address-level1" },
-        })}
-      </div>
-    </div>
-  );
-}
-
 function Summary({
   cart,
   discount,
@@ -212,6 +158,7 @@ function Summary({
 }) {
   const totals = calculateTotals(cart, discount);
   const shippingPrice = shipping?.price;
+  const totalExclVat = withShipping(totals.totalExclVat, shipping);
   return (
     <div className="grid gap-5">
       <ul className="grid divide-y divide-line">
@@ -279,7 +226,7 @@ function Summary({
           },
           {
             k: "Order total excl. VAT",
-            v: formatMoney(totals.totalExclVat),
+            v: formatMoney(totalExclVat),
             strong: true,
           },
           { k: "Order total incl. VAT", v: "Pending", strong: true },
@@ -319,19 +266,28 @@ function Summary({
 export function CheckoutPage() {
   const [cart, setCart] = useState<Cart | null>(null);
   const [discount, setDiscount] = useState<DiscountState | null>(null);
-  const [email, setEmail] = useState("");
-  const [ship, setShip] = useState<Address>(EMPTY_ADDRESS);
-  const [bill, setBill] = useState<Address>(EMPTY_ADDRESS);
-  const [sameBilling, setSameBilling] = useState(true);
-  const [vat, setVat] = useState("");
+  const account = useAccountStore();
+  const { addresses, saveAddress } = account;
+  const [shipId, setShipId] = useState("");
+  const [billId, setBillId] = useState("");
+  const [addrNotice, setAddrNotice] = useState("");
   const [errors, setErrors] = useState<{
-    email?: string;
-    ship: AddrErrors;
-    bill: AddrErrors;
+    address?: string;
     method?: string;
+    pickup?: string;
+    sms?: string;
+    notifyEmail?: string;
     payment?: string;
     terms?: string;
-  }>({ ship: {}, bill: {} });
+  }>({});
+  const [pickup, setPickup] = useState<{
+    status: "idle" | "loading" | "ready" | "unavailable";
+    list: PickupPoint[];
+  }>({ status: "idle", list: [] });
+  const [pickupId, setPickupId] = useState("");
+  const [pickupPostal, setPickupPostal] = useState("");
+  const [sms, setSms] = useState("");
+  const [notifyEmail, setNotifyEmail] = useState("");
   const [methods, setMethods] = useState<{
     status: "idle" | "loading" | "ready" | "unavailable";
     list: ShippingMethod[];
@@ -345,7 +301,7 @@ export function CheckoutPage() {
   const [terms, setTerms] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [result, setResult] = useState<{ message: string } | null>(null);
-  const [sample, setSample] = useState(false);
+  const sample = checkoutAdapter.mode === "sample";
   const busy = useRef(false);
   const key = useRef(
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -358,18 +314,16 @@ export function CheckoutPage() {
       setCart(c);
       setDiscount(readSnapshot()?.discount ?? null);
     });
-    setSample(
-      new URLSearchParams(window.location.search).get("preview") === "methods",
-    );
-    checkoutAdapter
-      .listPaymentMethods()
-      .then((r) =>
-        setPayments(
-          r.ok
-            ? { status: "ready", list: r.value }
-            : { status: "unavailable", list: [] },
-        ),
+    checkoutAdapter.listPaymentMethods().then((r) => {
+      setPayments(
+        r.ok
+          ? { status: "ready", list: r.value }
+          : { status: "unavailable", list: [] },
       );
+      /* With a single payment method there is nothing to choose, so it is chosen. */
+      const only = r.ok && r.value.length === 1 ? r.value[0] : undefined;
+      if (only) setPaymentId(only.id);
+    });
   }, []);
 
   const loadShipping = useCallback((country: string, postal: string) => {
@@ -390,17 +344,104 @@ export function CheckoutPage() {
     [methods.list, methodId],
   );
 
+  const shipAddr = addresses.find((a) => a.id === shipId);
+  const billAddr = addresses.find((a) => a.id === billId);
+
+  /* A new delivery address means new delivery options, so the choice made for the old address is dropped. */
+  const chooseShip = useCallback((id: string) => {
+    setShipId(id);
+    setMethodId("");
+    setPickup({ status: "idle", list: [] });
+    setPickupId("");
+    setErrors((p) => ({ ...p, address: undefined, method: undefined }));
+  }, []);
+
+  /* Delivery options follow the shipping address: they load as soon as one is chosen. */
+  const shipCountry = shipAddr?.country;
+  const shipPostal = shipAddr?.postalCode;
+  const shipPhone = shipAddr?.phone;
+  useEffect(() => {
+    if (!shipCountry || !shipPostal) return;
+    loadShipping(shipCountry, shipPostal);
+    setPickupPostal(shipPostal);
+    setSms(shipPhone ?? "");
+  }, [shipId, shipCountry, shipPostal, shipPhone, loadShipping]);
+
+  useEffect(() => {
+    if (account.profile.email) setNotifyEmail(account.profile.email);
+  }, [account.profile.email]);
+
+  const loadPickup = useCallback(
+    (methodId: string, country: string, postal: string) => {
+      setPickup({ status: "loading", list: [] });
+      setPickupId("");
+      checkoutAdapter
+        .listPickupPoints(methodId, country, postal)
+        .then((r) => {
+          setPickup(
+            r.ok
+              ? { status: "ready", list: r.value }
+              : { status: "unavailable", list: [] },
+          );
+          /* The carrier lists the nearest point first; it is chosen, and the customer can change it. */
+          const nearest = r.ok ? r.value[0] : undefined;
+          if (nearest) setPickupId(nearest.id);
+        });
+    },
+    [],
+  );
+
+  function chooseMethod(m: ShippingMethod) {
+    setMethodId(m.id);
+    setErrors((p) => ({ ...p, method: undefined }));
+    if (m.pickup && pickup.status === "idle" && shipCountry && pickupPostal)
+      loadPickup(m.id, shipCountry, pickupPostal);
+  }
+
+  /* Start from the account's default shipping and billing addresses; keep a choice that still exists. */
+  useEffect(() => {
+    const first = addresses[0];
+    if (!account.ready || !first) return;
+    if (!addresses.some((a) => a.id === shipId))
+      chooseShip((addresses.find((a) => a.defaultShipping) ?? first).id);
+    if (!addresses.some((a) => a.id === billId))
+      setBillId((addresses.find((a) => a.defaultBilling) ?? first).id);
+  }, [account.ready, addresses, shipId, billId, chooseShip]);
+
+  function addAddress(a: Saved) {
+    const id = `addr-${Date.now()}`;
+    saveAddress({ ...a, id });
+    chooseShip(id);
+    if (a.makeDefaultBilling) setBillId(id);
+    setAddrNotice(
+      `Address added and chosen for shipping${a.makeDefaultBilling ? " and billing" : ""}.`,
+    );
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy.current || !cart) return;
     const next = {
-      email: emailError(email),
-      ship: addressErrors(ship),
-      bill: sameBilling ? {} : addressErrors(bill),
+      address:
+        !shipAddr || !billAddr
+          ? "Add an address and choose it for shipping and billing."
+          : undefined,
       method:
         methods.status === "ready" && !methodId
           ? "Choose a delivery method."
           : undefined,
+      pickup:
+        selectedMethod?.pickup && !pickupId
+          ? "Choose a pickup point."
+          : undefined,
+      sms:
+        selectedMethod?.notify?.includes("sms") &&
+        !/^[+()\d\s-]{6,}$/.test(sms.trim())
+          ? "Enter a mobile number like +46 70 123 45 67."
+          : undefined,
+      notifyEmail: selectedMethod?.notify?.includes("email")
+        ? emailError(notifyEmail)
+        : undefined,
       payment:
         payments.status === "ready" && !paymentId
           ? "Choose a payment method."
@@ -411,30 +452,40 @@ export function CheckoutPage() {
     };
     setErrors(next);
     setResult(null);
-    const s = firstKey(next.ship);
-    const b = firstKey(next.bill);
-    const firstId = next.email
-      ? "co-email"
-      : s
-        ? `ship-${s}`
-        : b
-          ? `bill-${b}`
-          : next.method
-            ? "co-method"
-            : next.payment
-              ? "co-payment-first"
-              : next.terms
-                ? "co-terms"
-                : null;
-    if (firstId) return document.getElementById(firstId)?.focus();
+    const firstId = next.address
+      ? "co-add-address"
+      : next.method
+        ? "co-method"
+        : next.pickup
+          ? "co-pickup"
+          : next.sms
+            ? "co-sms"
+            : next.notifyEmail
+              ? "co-notify-email"
+              : next.payment
+                ? "co-payment-first"
+                : next.terms
+                  ? "co-terms"
+                  : null;
+    if (firstId || !shipAddr || !billAddr)
+      return firstId && document.getElementById(firstId)?.focus();
     busy.current = true;
     setPlacing(true);
     const r = await checkoutAdapter.placeOrder({
-      email: email.trim(),
-      shipping: ship,
-      billing: sameBilling ? "same" : bill,
-      vatNumber: vat.trim() || undefined,
+      email: account.profile.email,
+      shipping: toAddress(shipAddr),
+      billing: shipAddr.id === billAddr.id ? "same" : toAddress(billAddr),
+      vatNumber: billAddr.vatNumber || undefined,
       shippingMethodId: methodId,
+      pickupPointId: selectedMethod?.pickup ? pickupId : undefined,
+      notify: selectedMethod?.notify
+        ? {
+            sms: selectedMethod.notify.includes("sms") ? sms.trim() : undefined,
+            email: selectedMethod.notify.includes("email")
+              ? notifyEmail.trim()
+              : undefined,
+          }
+        : undefined,
       paymentMethodId: paymentId,
       requestedDelivery: cart.requestedDelivery,
       lines: cart.lines,
@@ -494,16 +545,16 @@ export function CheckoutPage() {
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] md:items-end md:gap-10">
         <h1 className="text-h1">Checkout</h1>
         <p className="max-w-[46ch] text-body text-fg-secondary md:pb-1">
-          Enter your details, choose how you want it delivered and review your
-          order before you place it.
+          Choose where it goes and who is invoiced, how you want it delivered,
+          then review your order before you place it.
         </p>
       </div>
 
       {sample ? (
-        <Alert tone="warning" title="Layout preview">
-          The delivery and payment options below are samples for layout review.
-          They are not real rates or payment methods, and no order can be
-          placed.
+        <Alert tone="warning" title="Sample data for design review">
+          Delivery options, prices, pickup points and the payment method are
+          samples shaped like the live store. Nothing is connected yet, so no
+          order can be placed.
         </Alert>
       ) : null}
 
@@ -513,7 +564,13 @@ export function CheckoutPage() {
           <span>Order summary ({itemCount} items)</span>
           <span className="flex items-center gap-2">
             <span className="ds-numeric">
-              {formatMoney(calculateTotals(cart, discount).totalExclVat)} excl.
+              {formatMoney(
+                withShipping(
+                  calculateTotals(cart, discount).totalExclVat,
+                  selectedMethod,
+                ),
+              )}{" "}
+              excl.
               VAT
             </span>
             <Icon
@@ -528,131 +585,159 @@ export function CheckoutPage() {
         </div>
       </details>
 
-      <form
-        onSubmit={submit}
-        noValidate
-        className="grid items-start gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.8fr)] xl:gap-6"
-      >
-        {/* Column 1: who and where. */}
-        <Section
-          id="co-address"
-          title="Shipping & billing address"
-          aside={
-            <Link
-              href={`${BASE}${AUTH_ROUTES.login}`}
-              className="font-semibold text-fg-link"
-            >
-              Sign in
-            </Link>
-          }
-        >
-          <Field
-            id="co-email"
-            label="Email address"
-            error={errors.email}
-            help="We send your order confirmation here."
-          >
-            <TextInput
-              id="co-email"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onBlur={() =>
-                errors.email &&
-                setErrors((p) => ({ ...p, email: emailError(email) }))
-              }
-              aria-invalid={errors.email ? true : undefined}
-              aria-describedby={describedBy("co-email", {
-                error: errors.email,
-                help: "We send your order confirmation here.",
-              })}
+      {/* The form is empty and the place-order button points at it, so pressing Enter inside the address dialog
+          (a native <dialog> rendered in place) can never submit the order. */}
+      <form id="co-form" onSubmit={submit} noValidate hidden />
+      <div className="grid items-start gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.8fr)] xl:gap-6">
+        {/* Column 1: where it goes and who is invoiced. */}
+        <Section id="co-address" title="Shipping & billing address">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-body-sm text-fg-secondary">
+              Choose one address for shipping and one for billing.
+            </p>
+            <AddressDialog
+              onSave={addAddress}
+              trigger={(open) => (
+                <Button
+                  id="co-add-address"
+                  variant="outline"
+                  iconStart="plus"
+                  onClick={() => (setAddrNotice(""), open())}
+                >
+                  Add new address
+                </Button>
+              )}
             />
-          </Field>
-          <AddressFields
-            prefix="ship"
-            value={ship}
-            errors={errors.ship}
-            onChange={(k, v) => setShip((p) => ({ ...p, [k]: v }))}
-            onBlur={(k) =>
-              errors.ship[k] &&
-              setErrors((p) => ({
-                ...p,
-                ship: { ...p.ship, [k]: addressErrors(ship)[k] },
-              }))
-            }
-          />
-          <div className="grid gap-5 border-t border-line pt-5">
-            <Checkbox
-              id="co-same"
-              name="same-billing"
-              checked={sameBilling}
-              onChange={(e) => setSameBilling(e.target.checked)}
-              label="Billing address is the same as shipping address"
-            />
-            {!sameBilling ? (
-              <div className="grid gap-5">
-                <h3 className="text-h5">Billing address</h3>
-                <AddressFields
-                  prefix="bill"
-                  value={bill}
-                  errors={errors.bill}
-                  onChange={(k, v) => setBill((p) => ({ ...p, [k]: v }))}
-                  onBlur={(k) =>
-                    errors.bill[k] &&
-                    setErrors((p) => ({
-                      ...p,
-                      bill: { ...p.bill, [k]: addressErrors(bill)[k] },
-                    }))
-                  }
-                />
-              </div>
-            ) : null}
-            <Field id="co-vat" label="VAT number" optional>
-              <TextInput
-                id="co-vat"
-                name="vat"
-                autoComplete="off"
-                autoCapitalize="characters"
-                value={vat}
-                onChange={(e) => setVat(e.target.value)}
-              />
-            </Field>
           </div>
+          <div aria-live="polite" className="empty:hidden">
+            {addrNotice ? <Alert tone="success">{addrNotice}</Alert> : null}
+          </div>
+          {!account.ready ? (
+            <div className="grid gap-3">
+              <Skeleton className="h-36 w-full rounded-lg" />
+              <Skeleton className="h-36 w-full rounded-lg" />
+            </div>
+          ) : addresses.length === 0 ? (
+            <div className="grid justify-items-start gap-1 rounded-lg border border-dashed border-line-input p-4 text-body-sm text-fg-secondary">
+              <p className="font-semibold text-fg">No saved addresses yet</p>
+              <p>Add an address to use it for shipping and billing.</p>
+            </div>
+          ) : (
+            <ul className="grid gap-3">
+              {addresses.map((a, i) => {
+                const who = `${a.firstName} ${a.lastName}`;
+                const isShip = a.id === shipId;
+                const isBill = a.id === billId;
+                return (
+                  <li
+                    key={a.id}
+                    className={cx(
+                      "grid gap-3 rounded-lg border p-4 transition-colors duration-fast ease-standard",
+                      isShip || isBill
+                        ? "border-selected bg-selected-surface"
+                        : "border-line bg-surface",
+                    )}
+                  >
+                    <div className="grid gap-1">
+                      <p className="text-body font-semibold [overflow-wrap:anywhere]">
+                        {who}
+                      </p>
+                      <address className="grid gap-0.5 not-italic text-body-sm text-fg-secondary [overflow-wrap:anywhere]">
+                        {a.organisation ? <span>{a.organisation}</span> : null}
+                        <span>
+                          {a.street}
+                          {a.street2 ? `, ${a.street2}` : ""}
+                        </span>
+                        <span>
+                          {a.postalCode} {a.city}
+                          {a.region ? `, ${a.region}` : ""}, {a.country}
+                        </span>
+                        <span className="ds-numeric">Phone: {a.phone}</span>
+                        {a.billingEmail ? (
+                          <span>Invoice email: {a.billingEmail}</span>
+                        ) : null}
+                        {a.vatNumber ? (
+                          <span className="ds-numeric">
+                            VAT number: {a.vatNumber}
+                          </span>
+                        ) : null}
+                      </address>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 border-t border-line pt-3">
+                      <span
+                        aria-hidden="true"
+                        className="mr-1 text-body-sm text-fg-muted"
+                      >
+                        Use for
+                      </span>
+                      {/* The pair stays together: on very narrow cards it moves under "Use for" as one group. */}
+                      <span className="flex items-center gap-2">
+                        <UseChip
+                          id={i === 0 ? "co-ship-first" : undefined}
+                          name="shipping-address"
+                          label="Shipping"
+                          checked={isShip}
+                          onChange={() => chooseShip(a.id)}
+                          who={who}
+                        />
+                        <UseChip
+                          name="billing-address"
+                          label="Billing"
+                          checked={isBill}
+                          onChange={() => (
+                            setBillId(a.id),
+                            setErrors((p) => ({ ...p, address: undefined }))
+                          )}
+                          who={who}
+                        />
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {errors.address ? (
+            <p
+              role="alert"
+              className="text-body-sm font-semibold text-status-error"
+            >
+              {errors.address}
+            </p>
+          ) : null}
+          {account.profile.email ? (
+            <p className="text-body-sm text-fg-secondary">
+              Order confirmation is sent to{" "}
+              <span className="font-semibold text-fg [overflow-wrap:anywhere]">
+                {account.profile.email}
+              </span>
+              .
+            </p>
+          ) : null}
         </Section>
 
         {/* Column 2: how it is delivered and paid. */}
         <div className="grid content-start gap-6">
           <Section id="co-delivery" title="Shipping method">
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <p className="text-body-sm text-fg-secondary">
-                Delivery to{" "}
-                <span className="font-semibold text-fg">
-                  {ship.postalCode.trim() || "your postal code"}
-                </span>
-                , {ship.country}. Enter the postal code in the address, then get
-                the options.
-              </p>
-              <Button
-                variant="outline"
-                onClick={() => loadShipping(ship.country, ship.postalCode)}
-                disabled={
-                  !ship.postalCode.trim() || methods.status === "loading"
-                }
-                loading={methods.status === "loading"}
-              >
-                Get options
-              </Button>
-            </div>
+            <p className="text-body-sm text-fg-secondary">
+              {shipAddr ? (
+                <>
+                  Delivery to{" "}
+                  <span className="font-semibold text-fg">
+                    {shipAddr.postalCode} {shipAddr.city}, {shipAddr.country}
+                  </span>
+                  . Choose another shipping address to see its options.
+                </>
+              ) : (
+                "Choose a shipping address to see the delivery options."
+              )}
+            </p>
             {methods.status === "loading" ? (
               <div role="status" aria-live="polite" className="grid gap-3">
                 <span className="sr-only">Loading delivery methods</span>
-                <Skeleton className="h-16 w-full rounded-md" />
+                <Skeleton className="h-[4.5rem] w-full rounded-md" />
+                <Skeleton className="h-[4.5rem] w-full rounded-md" />
+                <Skeleton className="h-[4.5rem] w-full rounded-md" />
               </div>
             ) : methods.status === "unavailable" ? (
               <Alert tone="info" title="Delivery methods aren't connected yet">
@@ -666,48 +751,216 @@ export function CheckoutPage() {
                 aria-describedby={errors.method ? "co-method-error" : undefined}
               >
                 <legend className="sr-only">Delivery method</legend>
-                {methods.list.map((m, i) => (
-                  <label
-                    key={m.id}
-                    className={cx(
-                      "flex cursor-pointer items-start gap-3 rounded-md border p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus",
-                      methodId === m.id
-                        ? "border-selected bg-selected-surface"
-                        : "border-line",
-                    )}
-                  >
-                    <input
-                      id={i === 0 ? "co-method" : undefined}
-                      type="radio"
-                      name="delivery-method"
-                      value={m.id}
-                      checked={methodId === m.id}
-                      onChange={() => (
-                        setMethodId(m.id),
-                        setErrors((p) => ({ ...p, method: undefined }))
+                {methods.list.map((m, i) => {
+                  const on = methodId === m.id;
+                  return (
+                    <div
+                      key={m.id}
+                      className={cx(
+                        "rounded-md border transition-colors duration-fast ease-standard",
+                        on
+                          ? "border-selected bg-selected-surface"
+                          : "border-line bg-surface",
                       )}
-                      className="mt-1 h-5 w-5 flex-none accent-[rgb(var(--ds-color-selected))]"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-body-sm font-semibold">
-                        {m.name}
-                      </span>
-                      {m.description ? (
-                        <span className="block text-body-sm text-fg-secondary">
-                          {m.description}
+                    >
+                      <label className="flex cursor-pointer items-start gap-3 rounded-md p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
+                        <input
+                          id={i === 0 ? "co-method" : undefined}
+                          type="radio"
+                          name="delivery-method"
+                          value={m.id}
+                          checked={on}
+                          onChange={() => chooseMethod(m)}
+                          className="mt-0.5 h-5 w-5 flex-none accent-[rgb(var(--ds-color-selected))]"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-body-sm font-semibold">
+                            {m.name}
+                          </span>
+                          {m.description ? (
+                            <span className="block text-body-sm text-fg-secondary">
+                              {m.description}
+                            </span>
+                          ) : null}
+                          {m.estimate ? (
+                            <span className="block text-body-sm text-fg-secondary">
+                              {m.estimate}
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                      {m.estimate ? (
-                        <span className="block text-body-sm text-fg-secondary">
-                          {m.estimate}
+                        <span className="ds-numeric whitespace-nowrap text-body-sm font-semibold">
+                          {m.price ? formatMoney(m.price) : "Sample price"}
                         </span>
+                      </label>
+                      {on && (m.pickup || m.notify?.length) ? (
+                        <div className="grid gap-4 border-t border-line px-4 pb-4 pt-4">
+                          {m.pickup ? (
+                            <>
+                              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                                <Field
+                                  id="co-pickup-postal"
+                                  label="Find pickup points near"
+                                >
+                                  <TextInput
+                                    id="co-pickup-postal"
+                                    name="pickup-postal"
+                                    inputMode="numeric"
+                                    autoComplete="postal-code"
+                                    value={pickupPostal}
+                                    onChange={(e) =>
+                                      setPickupPostal(e.target.value)
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (
+                                        e.key === "Enter" &&
+                                        shipCountry &&
+                                        pickupPostal.trim()
+                                      ) {
+                                        e.preventDefault();
+                                        loadPickup(
+                                          m.id,
+                                          shipCountry,
+                                          pickupPostal.trim(),
+                                        );
+                                      }
+                                    }}
+                                  />
+                                </Field>
+                                <Button
+                                  variant="outline"
+                                  onClick={() =>
+                                    shipCountry &&
+                                    loadPickup(
+                                      m.id,
+                                      shipCountry,
+                                      pickupPostal.trim(),
+                                    )
+                                  }
+                                  disabled={
+                                    !pickupPostal.trim() ||
+                                    pickup.status === "loading"
+                                  }
+                                >
+                                  Search
+                                </Button>
+                              </div>
+                              {pickup.status === "loading" ? (
+                                <div role="status" aria-live="polite">
+                                  <span className="sr-only">
+                                    Loading pickup points
+                                  </span>
+                                  <Skeleton className="h-11 w-full rounded-input" />
+                                </div>
+                              ) : pickup.status === "unavailable" ? (
+                                <Alert tone="info">
+                                  Pickup points aren&apos;t connected yet.
+                                </Alert>
+                              ) : pickup.status === "ready" ? (
+                                <Field
+                                  id="co-pickup"
+                                  label="Pickup point"
+                                  error={errors.pickup}
+                                >
+                                  <Select
+                                    id="co-pickup"
+                                    name="pickup-point"
+                                    required
+                                    value={pickupId}
+                                    onChange={(e) => (
+                                      setPickupId(e.target.value),
+                                      setErrors((p) => ({
+                                        ...p,
+                                        pickup: undefined,
+                                      }))
+                                    )}
+                                    aria-invalid={
+                                      errors.pickup ? true : undefined
+                                    }
+                                    aria-describedby={describedBy("co-pickup", {
+                                      error: errors.pickup,
+                                    })}
+                                  >
+                                    <option value="" disabled>
+                                      Choose a pickup point
+                                    </option>
+                                    {pickup.list.map((p) => (
+                                      <option key={p.id} value={p.id}>
+                                        {p.name}, {p.address}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                </Field>
+                              ) : null}
+                            </>
+                          ) : null}
+                          {m.notify?.length ? (
+                            <div className="grid gap-3">
+                              <p className="text-body-sm text-fg-secondary">
+                                We let you know when the parcel is ready to
+                                collect.
+                              </p>
+                              <div className="grid gap-4">
+                                {m.notify.includes("sms") ? (
+                                  <Field
+                                    id="co-sms"
+                                    label="Mobile for SMS"
+                                    error={errors.sms}
+                                  >
+                                    <TextInput
+                                      id="co-sms"
+                                      name="notify-sms"
+                                      type="tel"
+                                      inputMode="tel"
+                                      autoComplete="tel"
+                                      required
+                                      value={sms}
+                                      onChange={(e) => setSms(e.target.value)}
+                                      aria-invalid={
+                                        errors.sms ? true : undefined
+                                      }
+                                      aria-describedby={describedBy("co-sms", {
+                                        error: errors.sms,
+                                      })}
+                                    />
+                                  </Field>
+                                ) : null}
+                                {m.notify.includes("email") ? (
+                                  <Field
+                                    id="co-notify-email"
+                                    label="Email for updates"
+                                    error={errors.notifyEmail}
+                                  >
+                                    <TextInput
+                                      id="co-notify-email"
+                                      name="notify-email"
+                                      type="email"
+                                      inputMode="email"
+                                      autoComplete="email"
+                                      autoCapitalize="none"
+                                      spellCheck={false}
+                                      required
+                                      value={notifyEmail}
+                                      onChange={(e) =>
+                                        setNotifyEmail(e.target.value)
+                                      }
+                                      aria-invalid={
+                                        errors.notifyEmail ? true : undefined
+                                      }
+                                      aria-describedby={describedBy(
+                                        "co-notify-email",
+                                        { error: errors.notifyEmail },
+                                      )}
+                                    />
+                                  </Field>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
                       ) : null}
-                    </span>
-                    <span className="ds-numeric text-body-sm font-semibold">
-                      {m.price ? formatMoney(m.price) : "Sample price"}
-                    </span>
-                  </label>
-                ))}
+                    </div>
+                  );
+                })}
                 {errors.method ? (
                   <p
                     id="co-method-error"
@@ -785,24 +1038,6 @@ export function CheckoutPage() {
                 ) : null}
               </fieldset>
             )}
-            <details className="group border-t border-line pt-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-body font-semibold [&::-webkit-details-marker]:hidden">
-                Apply discount code
-                <Icon
-                  name="chevron-down"
-                  size={18}
-                  className="transition-transform group-open:rotate-180"
-                />
-              </summary>
-              <div className="pt-2">
-                <DiscountCode
-                  nested
-                  discount={discount}
-                  onApplied={setDiscount}
-                  onRemoved={() => setDiscount(null)}
-                />
-              </div>
-            </details>
           </Section>
         </div>
 
@@ -881,6 +1116,7 @@ export function CheckoutPage() {
           ) : null}
           <Button
             type="submit"
+            form="co-form"
             variant="accent"
             size="lg"
             block
@@ -897,7 +1133,7 @@ export function CheckoutPage() {
             Back to cart
           </ButtonLink>
         </div>
-      </form>
+      </div>
     </div>
   );
 }

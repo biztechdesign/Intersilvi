@@ -7,7 +7,7 @@ import { countries, DEFAULT_COUNTRY } from "@/lib/auth/registration";
 import { AccountEmpty, AccountHeading, PrototypeNote } from "./parts";
 
 type Form = Omit<SavedAddress, "id" | "defaultShipping" | "defaultBilling">;
-type Saved = Form & { id?: string; makeDefaultShipping?: boolean; makeDefaultBilling?: boolean };
+export type Saved = Form & { id?: string; makeDefaultShipping?: boolean; makeDefaultBilling?: boolean };
 const EMPTY: Form = { firstName: "", lastName: "", organisation: "", phone: "", street: "", street2: "", postalCode: "", city: "", country: DEFAULT_COUNTRY, region: "", billingEmail: "", vatNumber: "" };
 
 const check = (a: Form): Partial<Record<keyof Form, string>> => ({
@@ -26,7 +26,7 @@ const ORDER: (keyof Form)[] = ["firstName", "lastName", "street", "street2", "ci
  * Add or edit an address in a dialog, with the fields of the client's current form: name, two street lines, city, postal code,
  * state/province, country, company, phone, billing email, VAT number, and the two default choices.
  */
-function AddressDialog({ initial, trigger, onSave }: { initial?: SavedAddress; trigger: (open: () => void) => ReactNode; onSave: (a: Saved) => void }) {
+export function AddressDialog({ initial, trigger, onSave }: { initial?: SavedAddress; trigger: (open: () => void) => ReactNode; onSave: (a: Saved) => void }) {
   const [v, setV] = useState<Form>(EMPTY);
   const [defaults, setDefaults] = useState({ shipping: false, billing: false });
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});

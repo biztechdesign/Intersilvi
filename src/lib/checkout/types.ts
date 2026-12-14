@@ -23,6 +23,17 @@ export interface ShippingMethod {
   price?: Money;
   /** Estimated delivery text from the backend, when it has one. */
   estimate?: string;
+  /** The customer chooses a pickup point for this method (e.g. DHL Service Point); list them with listPickupPoints. */
+  pickup?: boolean;
+  /** Contact details the carrier needs to notify the customer, e.g. SMS and email for a pickup point. */
+  notify?: ("sms" | "email")[];
+}
+
+/** A carrier pickup location near the delivery postal code. */
+export interface PickupPoint {
+  id: string;
+  name: string;
+  address: string;
 }
 
 export interface PaymentMethod {
@@ -39,6 +50,10 @@ export interface PlaceOrderInput {
   billing: Address | "same";
   vatNumber?: string;
   shippingMethodId: string;
+  /** Set when the shipping method is a pickup method. */
+  pickupPointId?: string;
+  /** Carrier notification contacts, when the shipping method asks for them. */
+  notify?: { sms?: string; email?: string };
   paymentMethodId: string;
   /** YYYY-MM-DD, a request and not a promise. */
   requestedDelivery?: string;
