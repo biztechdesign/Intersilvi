@@ -3,7 +3,7 @@ import type { Link } from "@/lib/content/types";
 
 /**
  * Concept B–only copy, supplied by the client on 2026-11-18. Concept A keeps its own wording in homepage.ts.
- * The client's copy includes "handmade", "more than 30 years", "since 1992", "high quality" and "produced in Europe", which were previously listed as
+ * The client's copy includes "handmade", "more than 40 years", "since 1982", "high quality" and "produced in Europe", which were previously listed as
  * unconfirmed in PRODUCT.md; this is the client's own wording for Concept B.
  */
 
@@ -25,13 +25,13 @@ export const colourCopy = {
 
 export const craftCopy = {
   titleLines: ["Designed by you.", "Handmade by us."] as const,
-  body: "Every rosette is carefully made by hand in our workshop in Osby, Sweden. With more than 30 years of experience, we combine traditional craftsmanship with modern tools to create unique award rosettes.",
+  body: "Every rosette is carefully made by hand in our workshop in Osby, Sweden. With more than 40 years of experience, we combine traditional craftsmanship with modern tools to create unique award rosettes.",
   action: { label: "Discover our craftsmanship", href: "/concept-a/about-us" } satisfies Link,
 };
 
 export const aboutCopy = {
-  title: "Award rosettes from Osby since 1992.",
-  body: "Inter Silvi has been working with award rosettes and prizes since 1992. From Osby, Sweden, we help clubs, associations, event organisers and businesses create awards for competitions and events.",
+  title: "Award rosettes from Osby since 1982.",
+  body: "Inter Silvi has been working with award rosettes and prizes since 1982. From Osby, Sweden, we help clubs, associations, event organisers and businesses create awards for competitions and events.",
   action: { label: "Our story", href: "/concept-a/about-us" } satisfies Link,
 };
 
@@ -52,7 +52,7 @@ export const trustBadges: { icon: IconName; title: string; body: string }[] = [
   { icon: "trophy", title: "High quality rosettes", body: "Premium satin & metallic ribbons" },
   { icon: "truck", title: "Fast delivery", body: "Stock 7, custom 10 working days" },
   { icon: "globe", title: "Produced in Europe", body: "Made in our workshop in Osby" },
-  { icon: "hand", title: "Handmade since 1992", body: "Over 30 years of experience" },
+  { icon: "hand", title: "Handmade since 1982", body: "Over 40 years of experience" },
 ];
 
 /** Section eyebrows: one short label above each section heading, all styled by <Eyebrow>. */
@@ -73,7 +73,7 @@ export const eyebrows = {
 export const footerCopy = {
   newsletter: { title: "Colour ideas and event tips, once a month.", body: "Sign up for our newsletter. No spam, unsubscribe anytime." },
   brandName: "Inter Silvi",
-  description: "High quality rosettes for competitions, events and special occasions. Designed by you – handmade by us in Sweden since 1992.",
+  description: "High quality rosettes for competitions, events and special occasions. Designed by you – handmade by us in Sweden since 1982.",
   social: [
     { id: "instagram", label: "Instagram", href: "/social/instagram" },
     { id: "tiktok", label: "TikTok", href: "/social/tiktok" },

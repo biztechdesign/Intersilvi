@@ -5,7 +5,7 @@ import type { Money, RosetteArtSpec } from "@/lib/commerce/types";
  * Configuration is stored against the CART LINE id, never the product id, so two lines of the same product can differ.
  */
 
-export type PrintColourId = "gold" | "silver" | "black" | "bronze" | "white" | "full-colour" | "other";
+export type PrintColourId = "gold" | "silver" | "black" | "bronze" | "white" | "full-colour" | "custom" | "other";
 
 export interface PrintColour {
   id: PrintColourId;
@@ -25,9 +25,11 @@ export interface AppliedLogo {
   /** Motif or saved-logo id. Uploads have no id until a backend stores them. */
   assetId?: string;
   label: string;
-  /** Object URL for an unsent upload preview (valid for this browser session only). */
+  /** What the cart shows: the artwork itself (object URL, this browser session only), or a small image of it in the chosen print colour. */
   previewUrl?: string;
   colour: PrintColourId;
+  /** Hex of the single print colour, when `colour` is "custom". */
+  customColour?: string;
 }
 
 export type ProductKind = "rosette" | "trophy" | "medal" | "other";

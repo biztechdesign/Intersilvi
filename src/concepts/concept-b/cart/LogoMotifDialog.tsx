@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Dialog, Field, FileUpload, Icon, Select, StateMessage, Tabs, TextInput, cx } from "@/design-system";
-import { FULL_COLOUR, motifCategories, motifs, uploadRules, type MotifCategory } from "@/lib/cart/motifs";
+import { FULL_COLOUR, metallicShades, motifCategories, motifs, uploadRules, type MotifCategory } from "@/lib/cart/motifs";
+import { inkStencil, loadImageDataFromUrl, printStencil } from "@/lib/logo/imageOps";
 import { useAccountStore, type SavedLogo } from "@/lib/account/store";
-import type { AppliedLogo, LogoSource } from "@/lib/cart/types";
+import type { AppliedLogo, LogoSource, PrintColourId } from "@/lib/cart/types";
+import { LogoPrintColour } from "./LogoPrintColour";
 import { MotifGlyph } from "./MotifGlyph";
 
 /** What the dialog is previewing before the customer confirms. Nothing reaches the cart until "Use this …". */
@@ -14,16 +16,21 @@ interface Draft {
   label: string;
   glyph?: string;
   previewUrl?: string;
+  /** The original artwork is gone (page reloaded) and only the image in its print colour is left, so the colour can't change. */
+  colourLocked?: boolean;
 }
 
 const PAGE = 12;
+const FIRST_CUSTOM = "#0B1D40";
+/** Size of the recoloured artwork: sharp on the preview disc, small enough to be kept with the cart. */
+const STENCIL_SIDE = 360;
 
 function toDraft(applied: AppliedLogo | undefined, logos: SavedLogo[]): Draft | null {
   if (!applied) return null;
   const glyph = applied.source === "motif" ? motifs.find((m) => m.id === applied.assetId)?.glyph : undefined;
   /* A saved logo is looked up in the library, so the preview is the exact saved artwork. */
   const saved = applied.source === "saved-logo" ? logos.find((l) => l.id === applied.assetId) : undefined;
-  return { source: applied.source, assetId: applied.assetId, label: applied.label, glyph, previewUrl: saved?.previewUrl ?? applied.previewUrl };
+  return { source: applied.source, assetId: applied.assetId, label: applied.label, glyph, previewUrl: saved?.previewUrl ?? applied.previewUrl, colourLocked: applied.source !== "motif" && !saved && !!applied.previewUrl && applied.colour !== FULL_COLOUR };
 }
 
 /** Square selectable tile used by the motif and saved-logo grids. */
@@ -210,14 +217,37 @@ function UploadTab({ draft, onFile, onSave }: { draft: Draft | null; onFile: (fi
 
 /**
  * Add / change logo or motif for ONE cart line. Three tabs (My logos, Predefined motifs, Upload logo) share one preview,
- * one confirmation. Everything prints in full colour (CMYK) exactly as it looks, so there is no colour choice. Nothing is applied until "Use this …"; Cancel, Escape and the close button
- * leave the line as it was. Reopening starts from what is currently applied to that line.
+ * one confirmation. Motifs print in full colour (CMYK). Logos can also print in one chosen colour or a metallic, and the
+ * preview follows at once. Nothing is applied until "Use this …"; Cancel, Escape and the close button leave the line as it was. Reopening starts from what is currently applied to that line.
  */
 export function LogoMotifDialog({ productName, applied, onApply, trigger }: { productName: string; applied?: AppliedLogo; onApply: (logo: AppliedLogo | null) => void; trigger: (open: () => void) => ReactNode }) {
   const { logos, addLogo } = useAccountStore();
   const [draft, setDraft] = useState<Draft | null>(toDraft(applied, []));
   const [session, setSession] = useState(0);
   const url = useRef<string | null>(null);
+  const [colour, setColour] = useState<PrintColourId>(applied?.colour ?? FULL_COLOUR);
+  const [custom, setCustom] = useState(applied?.customColour ?? FIRST_CUSTOM);
+
+  /* The stencil is made once per artwork, so changing the print colour only repaints it. `null` = the artwork can't be read. */
+  const [stencil, setStencil] = useState<{ url: string; data: ImageData | null } | null>(null);
+  const isLogo = !!draft && draft.source !== "motif";
+  const artwork = isLogo && !draft.colourLocked ? draft.previewUrl : undefined;
+  const recoloured = isLogo && colour !== FULL_COLOUR;
+  useEffect(() => {
+    if (!artwork || !recoloured) return;
+    let live = true;
+    loadImageDataFromUrl(artwork, STENCIL_SIDE).then(
+      (d) => live && setStencil({ url: artwork, data: inkStencil(d) }),
+      () => live && setStencil({ url: artwork, data: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [artwork, recoloured]);
+  const current = artwork && stencil?.url === artwork ? stencil : null;
+  const printed = useMemo(() => (recoloured && current?.data ? printStencil(current.data, metallicShades[colour] ?? [custom]) : undefined), [recoloured, current, colour, custom]);
+  const preparing = recoloured && !!artwork && !current;
+  const shownUrl = printed ?? draft?.previewUrl;
 
   useEffect(
     () => () => {
@@ -261,6 +291,8 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
       trigger={(open) =>
         trigger(() => {
           setDraft(toDraft(applied, logos));
+          setColour(applied?.colour ?? FULL_COLOUR);
+          setCustom(applied?.customColour ?? FIRST_CUSTOM);
           setSession((s) => s + 1);
           open();
         })
@@ -288,10 +320,10 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
           <Button
             variant="primary"
             className="max-sm:order-first max-sm:w-full"
-            disabled={!draft || draft.source === "upload"}
+            disabled={!draft || draft.source === "upload" || preparing}
             onClick={() => {
               if (!draft) return;
-              onApply({ source: draft.source, assetId: draft.assetId, label: draft.label, previewUrl: draft.previewUrl, colour: FULL_COLOUR });
+              onApply({ source: draft.source, assetId: draft.assetId, label: draft.label, previewUrl: shownUrl, colour: isLogo ? colour : FULL_COLOUR, customColour: isLogo && colour === "custom" ? custom : undefined });
               close();
             }}
           >
@@ -340,17 +372,17 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
             <span className="text-caption text-fg-muted">Centre disc</span>
           </div>
           {/* A round stand-in for the rosette's centre disc, so the artwork is judged at its real shape. */}
-          <div className="grid place-items-center lg:rounded-md lg:border lg:border-line lg:bg-surface lg:py-6">
+          <div className="grid place-items-center lg:rounded-md lg:border lg:border-line lg:bg-surface lg:py-4">
             <div
               className={cx(
-                "grid aspect-square w-20 place-items-center overflow-hidden rounded-full bg-surface sm:w-24 lg:w-44",
+                "grid aspect-square w-20 place-items-center overflow-hidden rounded-full bg-surface sm:w-24 lg:w-36",
                 draft ? "shadow-[0_0_0_4px_rgb(var(--ds-color-surface)),0_0_0_5px_rgb(var(--ds-color-line-strong))] lg:shadow-[0_0_0_6px_rgb(var(--ds-color-surface-alt)),0_0_0_7px_rgb(var(--ds-color-line-strong))]" : "border-2 border-dashed border-line-strong",
               )}
             >
               {draft ? (
-                draft.previewUrl ? (
+                shownUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={draft.previewUrl} alt={`Preview of ${draft.label}`} className="h-[72%] w-[72%] object-contain" />
+                  <img src={shownUrl} alt={`Preview of ${draft.label}`} className="h-[72%] w-[72%] object-contain" />
                 ) : (
                   <>
                     <span className="lg:hidden">
@@ -379,14 +411,30 @@ export function LogoMotifDialog({ productName, applied, onApply, trigger }: { pr
             ) : (
               <p className="text-body-sm text-fg-muted lg:hidden">Choose a motif or logo to preview it on the centre disc.</p>
             )}
-            <div className="flex gap-2 text-body-sm text-fg-secondary lg:gap-2.5 lg:border-t lg:border-line lg:pt-4">
-              <Icon name="palette" size={18} className="mt-0.5 flex-none text-fg-muted" />
-              <p>
-                <span className="font-semibold text-fg">Printed in full colour (CMYK)</span>
-                <span className="hidden sm:inline">, exactly as shown. For other colours, upload a new version of your logo.</span>
-              </p>
-            </div>
+            {!isLogo ? (
+              <div className="flex gap-2 text-body-sm text-fg-secondary lg:gap-2.5 lg:border-t lg:border-line lg:pt-4">
+                <Icon name="palette" size={18} className="mt-0.5 flex-none text-fg-muted" />
+                <p>
+                  <span className="font-semibold text-fg">{draft ? "Printed in full colour (CMYK)" : "Choose the print colour"}</span>
+                  <span className="hidden sm:inline">{draft ? ", exactly as shown." : " for your own logo: original colours, one colour or a metallic."}</span>
+                </p>
+              </div>
+            ) : null}
           </div>
+          {isLogo ? (
+            <div className="col-span-full grid gap-3 border-t border-line pt-4">
+              {draft.colourLocked ? (
+                <p className="text-body-sm text-fg-secondary">To change the print colour, upload the logo again. The original is not kept after the page is reloaded.</p>
+              ) : (
+                <>
+                  <LogoPrintColour key={session} colour={colour} custom={custom} onColour={setColour} onCustom={setCustom} />
+                  {recoloured && (!artwork || current?.data === null) ? (
+                    <p className="text-caption text-fg-muted">This file can&apos;t be previewed in the print colour. Your choice is still saved with the logo.</p>
+                  ) : null}
+                </>
+              )}
+            </div>
+          ) : null}
         </section>
       </div>
     </Dialog>

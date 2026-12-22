@@ -1,4 +1,4 @@
-import type { PrintColour, PrintColourId } from "./types";
+import type { AppliedLogo, PrintColour, PrintColourId } from "./types";
 
 /**
  * Logo, motif and print-colour data.
@@ -17,13 +17,33 @@ export const printColours: PrintColour[] = [
   { id: "other", name: "Another colour", swatch: "#e9eef5", supported: false },
 ];
 
-/** The centre disc prints uploaded logos and motifs in full colour (CMYK), exactly as supplied: there is no colour choice. */
+/** The default: artwork prints in its original colours (CMYK). Motifs always do; logos can use another print colour instead. */
 export const FULL_COLOUR: PrintColourId = "full-colour";
+
+/** Print colours offered for an uploaded or saved logo: original colours, one colour of the customer's choice, or a metallic. */
+export const logoPrintColours: { id: PrintColourId; name: string; finish?: string }[] = [
+  { id: FULL_COLOUR, name: "Original", finish: "CMYK" },
+  { id: "custom", name: "One colour", finish: "your choice" },
+  { id: "gold", name: "Gold", finish: "metallic" },
+  { id: "silver", name: "Silver", finish: "metallic" },
+  { id: "bronze", name: "Bronze", finish: "metallic" },
+];
+
+/** On-screen stand-ins for the metallic foils, light to dark. A little deeper than the swatches, so thin artwork stays readable. */
+export const metallicShades: Partial<Record<PrintColourId, string[]>> = {
+  gold: ["#e3c46a", "#c9a14a", "#9a7421"],
+  silver: ["#c9ccd1", "#a9adb4", "#858991"],
+  bronze: ["#d4966a", "#b06b3c", "#7a4423"],
+};
 
 export const printColourName = (id: PrintColourId) => {
   const c = printColours.find((x) => x.id === id);
   return c ? `${c.name}${c.finish ? ` ${c.finish}` : ""}` : id;
 };
+
+/** How an applied logo prints, in words: "Full colour (CMYK)", "Gold metallic", "One colour, #1B3F8B". */
+export const logoPrintName = (logo: Pick<AppliedLogo, "colour" | "customColour">) =>
+  logo.colour === FULL_COLOUR ? "Full colour (CMYK)" : logo.colour === "custom" ? `One colour${logo.customColour ? `, ${logo.customColour}` : ""}` : printColourName(logo.colour);
 
 export type MotifCategory = "dogs" | "cats" | "horses" | "small-animals" | "birds" | "agility" | "sport" | "other";
 

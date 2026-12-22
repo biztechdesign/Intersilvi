@@ -17,21 +17,26 @@ export const processable = (file: File) => /^image\/(png|jpe?g|svg\+xml|webp|gif
 export async function loadImageData(file: File): Promise<ImageData> {
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = url;
-    await img.decode();
-    const w0 = img.naturalWidth || 600;
-    const h0 = img.naturalHeight || 600;
-    const scale = Math.min(1, MAX_SIDE / Math.max(w0, h0));
-    const w = Math.max(1, Math.round(w0 * scale));
-    const h = Math.max(1, Math.round(h0 * scale));
-    const ctx = context(w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    return ctx.getImageData(0, 0, w, h);
+    return await loadImageDataFromUrl(url);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** Same, for artwork that already has an object URL or data URL. */
+export async function loadImageDataFromUrl(url: string, maxSide = MAX_SIDE): Promise<ImageData> {
+  const img = new Image();
+  img.decoding = "async";
+  img.src = url;
+  await img.decode();
+  const w0 = img.naturalWidth || 600;
+  const h0 = img.naturalHeight || 600;
+  const scale = Math.min(1, maxSide / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * scale));
+  const h = Math.max(1, Math.round(h0 * scale));
+  const ctx = context(w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h);
 }
 
 function context(w: number, h: number) {
@@ -236,6 +241,66 @@ export function recolour(src: ImageData, palette: RGB[], mapping: RGB[]): ImageD
     d[i + 2] = m[2];
   }
   return out;
+}
+
+/**
+ * Turns artwork into a one-colour stencil: transparency says how much ink each pixel takes. The background (the usual
+ * border colour, or white when the border is transparent) takes none, the colour furthest from it takes full ink, and
+ * tones between keep their detail. White-only artwork on transparency keeps its own shape.
+ */
+export function inkStencil(src: ImageData): ImageData {
+  const out = clone(src);
+  const { width: w, height: h, data: d } = out;
+  const counts = new Map<number, { n: number; c: RGB }>();
+  let border = 0;
+  const visit = (p: number) => {
+    border++;
+    const i = p * 4;
+    if (d[i + 3]! < 128) return;
+    const key = ((d[i]! >> 4) << 8) | ((d[i + 1]! >> 4) << 4) | (d[i + 2]! >> 4);
+    const seen = counts.get(key);
+    if (seen) seen.n++;
+    else counts.set(key, { n: 1, c: [d[i]!, d[i + 1]!, d[i + 2]!] });
+  };
+  for (let x = 0; x < w; x++) {
+    visit(x);
+    visit((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    visit(y * w);
+    visit(y * w + w - 1);
+  }
+  const top = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  const paper: RGB = top && top.n > border / 2 ? top.c : [255, 255, 255];
+  const away = new Float32Array(w * h);
+  let furthest = 0;
+  for (let p = 0; p < away.length; p++) {
+    const i = p * 4;
+    if (d[i + 3]! < 16) continue;
+    away[p] = Math.sqrt(dist2(d[i]!, d[i + 1]!, d[i + 2]!, paper[0], paper[1], paper[2]));
+    if (away[p]! > furthest) furthest = away[p]!;
+  }
+  /* Nothing stands out from the paper (white artwork on transparency): its own transparency is the shape. */
+  if (furthest < 40) return out;
+  for (let p = 0; p < away.length; p++) {
+    const ink = Math.min(1, Math.max(0, (away[p]! / furthest - 0.08) / 0.8));
+    d[p * 4 + 3] = Math.round(d[p * 4 + 3]! * ink);
+  }
+  return out;
+}
+
+/** Prints a stencil in one colour, or in a diagonal blend of shades (metallics). Returns a PNG data URL. */
+export function printStencil(stencil: ImageData, shades: string[]): string {
+  const ctx = context(stencil.width, stencil.height);
+  ctx.putImageData(stencil, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  if (shades.length > 1) {
+    const blend = ctx.createLinearGradient(0, 0, stencil.width, stencil.height);
+    shades.forEach((s, i) => blend.addColorStop(i / (shades.length - 1), s));
+    ctx.fillStyle = blend;
+  } else ctx.fillStyle = shades[0] ?? "#000000";
+  ctx.fillRect(0, 0, stencil.width, stencil.height);
+  return ctx.canvas.toDataURL("image/png");
 }
 
 export const toHex = (c: RGB) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();

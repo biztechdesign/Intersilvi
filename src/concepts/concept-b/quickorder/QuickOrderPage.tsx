@@ -86,7 +86,7 @@ function toCartLine(line: QuickLine): CartLine {
     const s = line.parts[x.id];
     return [s.colour, s.pattern ?? "", s.patternInk ?? "", s.text?.trim() ?? "", s.textInk ?? ""].join("/");
   }).join(",");
-  const key = hash([partsKey, line.texts.map((t) => `${t.text}*${t.quantity}`).join("|"), line.tassel, line.clasp, line.cut, line.logo?.label ?? "", line.logo?.colour ?? ""].join("#"));
+  const key = hash([partsKey, line.texts.map((t) => `${t.text}*${t.quantity}`).join("|"), line.tassel, line.clasp, line.cut, line.logo?.label ?? "", line.logo?.colour ?? "", line.logo?.customColour ?? ""].join("#"));
   const variantName = PARTS.map((x) => partLabel(line.parts[x.id])).join(" / ");
   return {
     id: `qo-${p.id}-${key}`,

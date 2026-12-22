@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Accordion, Icon, Panel, SpecList, Tabs } from "@/design-system";
-import { printColours } from "@/lib/cart/motifs";
+import { logoPrintColours } from "@/lib/cart/motifs";
 import type { LogoSource } from "@/lib/cart/types";
 import type { StockProductDetail } from "@/lib/product/types";
 import { PendingFact } from "../components/PendingFact";
@@ -16,7 +16,7 @@ const SOURCE_TEXT: Record<LogoSource, string> = {
 const listText = (items: string[]) => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`);
 
 /** Print colours the cart can apply today, read from the cart's own data so this text never promises more. */
-const supportedPrintColours = () => listText(printColours.filter((c) => c.supported).map((c) => c.name));
+const supportedPrintColours = () => listText(logoPrintColours.map((c) => `${c.name.toLowerCase()} (${c.finish === "CMYK" ? "CMYK, full colour" : c.finish})`));
 
 /** "Add your logo in the cart": what the cart's logo/motif step offers for this product. Shown only for products that take a logo. */
 export function LogoGuidance({ product }: { product: StockProductDetail }) {
@@ -109,7 +109,7 @@ export function InfoTabs({ product }: { product: StockProductDetail }) {
               <ol className="grid max-w-body list-decimal gap-2 pl-5 text-body text-fg-secondary">
                 <li>Add the rosette to your cart with the colours you want.</li>
                 <li>In the cart, open “Choose logo / motif” on that line and {listText(product.rules.logo.sources.map((s) => SOURCE_TEXT[s]))}.</li>
-                <li>Choose the print colour: {supportedPrintColours()}.</li>
+                <li>For your own logo, choose the print colour: {supportedPrintColours()}.</li>
                 <li>Each cart line keeps its own logo, so different colour sets can carry different logos.</li>
               </ol>
             ),

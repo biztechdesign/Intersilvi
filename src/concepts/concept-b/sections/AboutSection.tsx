@@ -10,7 +10,7 @@ import { motionClass } from "@/design-system/motion-classes";
 /**
  * About us: an editorial two-column section. The workshop photograph sits on the left, and the label, title, short story
  * and action on the right, so it reads differently from the centred craftsmanship section above. Stacks below 1024px (text first, then photo).
- * Copy comes from `aboutCopy` in src/content/concept-b.ts (supplied by the client, including "since 1992").
+ * Copy comes from `aboutCopy` in src/content/concept-b.ts (supplied by the client, including "since 1982").
  * The photo (a craftswoman pleating a rosette in the workshop) was supplied by the client on 2026-12-04.
  */
 export function AboutSection() {
@@ -30,7 +30,7 @@ export function AboutSection() {
               <span className="font-medium">Osby, Sweden</span>
               <span aria-hidden="true" className="h-4 w-px bg-line-strong" />
               <span className="sr-only">,</span>
-              <span className="ds-numeric font-bold text-fg">Since 1992</span>
+              <span className="ds-numeric font-bold text-fg">Since 1982</span>
             </p>
             <h2 id="about-title" className="mx-auto max-w-[16ch] text-h2 md:mx-0">
               {about.title}

@@ -9,7 +9,7 @@ import { lineTotal } from "@/lib/cart/totals";
 import type { AppliedLogo, CartLine } from "@/lib/cart/types";
 import { LogoMotifDialog } from "./LogoMotifDialog";
 import { MotifGlyph } from "./MotifGlyph";
-import { motifs } from "@/lib/cart/motifs";
+import { logoPrintName, motifs } from "@/lib/cart/motifs";
 
 interface Props {
   line: CartLine;
@@ -43,7 +43,7 @@ function LogoThumb({ logo }: { logo: AppliedLogo }) {
 
 /**
  * One cart line. The logo/motif row appears only for products that take printing (product.acceptsLogo), so trophies and
- * medals show no irrelevant controls. Logos print in full colour (CMYK) as supplied, so there is no colour choice.
+ * medals show no irrelevant controls. The print colour is chosen with the logo, in the dialog.
  * All state belongs to the line id, set by the cart page.
  */
 export function CartLineCard({ line, pending, error, editHref, matchingOthers, onQuantity, onRetry, onRemove, onLogo, onApplyLogoToAll }: Props) {
@@ -137,7 +137,7 @@ export function CartLineCard({ line, pending, error, editHref, matchingOthers, o
                   <LogoThumb logo={logo} />
                   <div className="min-w-0">
                     <p className="truncate text-body-sm font-semibold text-fg">{logo.label}</p>
-                    <p className="whitespace-nowrap text-caption text-fg-muted">Full colour print (CMYK)</p>
+                    <p className="whitespace-nowrap text-caption text-fg-muted">Print: {logoPrintName(logo)}</p>
                   </div>
                 </div>
                 <div className="flex w-full flex-wrap items-center gap-x-4 sm:ml-auto sm:w-auto sm:flex-none">
@@ -172,7 +172,7 @@ export function CartLineCard({ line, pending, error, editHref, matchingOthers, o
                   productName={product.name}
                   onApply={onLogo}
                   trigger={(open) => (
-                    <Button variant="outline" iconStart="image" onClick={open}>
+                    <Button variant="accent" iconStart="image" onClick={open}>
                       Choose logo / motif
                     </Button>
                   )}

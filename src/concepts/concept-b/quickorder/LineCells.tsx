@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Button, Dialog, Field, Icon, IconButton, Select, TextInput, cx, type IconName } from "@/design-system";
 import { RosetteArt, PatternTile, type RosettePart } from "@/components/art/RosetteArt";
 import { inkOn } from "@/components/art/color";
-import { motifs, printColourName } from "@/lib/cart/motifs";
+import { logoPrintName, motifs } from "@/lib/cart/motifs";
 import type { AppliedLogo } from "@/lib/cart/types";
 import { ribbonHex, ribbonName } from "@/lib/commerce/mock/ribbons";
 import type { RibbonColourId, RibbonPatternId } from "@/lib/commerce/types";
@@ -471,7 +471,7 @@ export function LogoCell({ line, update }: { line: QuickLine; update: Update }) 
             state={logo ? "set" : "optional"}
             icon="plus"
             onClick={open}
-            label={logo ? `Logo for ${p.name}: ${logo.label}, printed in ${printColourName(logo.colour)}. Change` : `Add logo or motif to ${p.name}`}
+            label={logo ? `Logo for ${p.name}: ${logo.label}, printed in ${logoPrintName(logo)}. Change` : `Add logo or motif to ${p.name}`}
           >
             {logo ? (
               <>
@@ -484,7 +484,7 @@ export function LogoCell({ line, update }: { line: QuickLine; update: Update }) 
           </CellButton>
         )}
       />
-      {logo ? <Note>{`Print: ${printColourName(logo.colour)}`}</Note> : null}
+      {logo ? <Note>{`Print: ${logoPrintName(logo)}`}</Note> : null}
     </div>
   );
 }

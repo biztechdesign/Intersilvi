@@ -286,7 +286,7 @@ export function CartPage() {
 
   /* "Apply to all": the other lines that take a logo, may share one, and don't already carry this exact logo/motif. */
   const sameLogo = (a?: AppliedLogo, b?: AppliedLogo) =>
-    !!a && !!b && a.source === b.source && a.assetId === b.assetId && a.label === b.label;
+    !!a && !!b && a.source === b.source && a.assetId === b.assetId && a.label === b.label && a.colour === b.colour && a.customColour === b.customColour;
   const matchingFor = (source: CartLine) =>
     !source.logo || !source.product.logoShareable || !cart
       ? []

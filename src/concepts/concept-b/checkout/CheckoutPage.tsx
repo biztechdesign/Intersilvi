@@ -30,7 +30,7 @@ import {
 import { RosetteArt } from "@/components/art/RosetteArt";
 import { cartAdapter } from "@/lib/cart/adapter";
 import { readSnapshot } from "@/lib/cart/prototypeStore";
-import { printColourName } from "@/lib/cart/motifs";
+import { logoPrintName } from "@/lib/cart/motifs";
 import { calculateTotals, lineTotal } from "@/lib/cart/totals";
 import type { Cart, DiscountState } from "@/lib/cart/types";
 import { checkoutAdapter } from "@/lib/checkout/adapter";
@@ -195,7 +195,7 @@ function Summary({
               {l.product.acceptsLogo ? (
                 <p>
                   {l.logo
-                    ? `Logo: ${l.logo.label} · ${printColourName(l.logo.colour)}`
+                    ? `Logo: ${l.logo.label} · ${logoPrintName(l.logo)}`
                     : "No logo or motif"}
                 </p>
               ) : null}
