@@ -57,6 +57,21 @@ export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInput
   return <input className={cx(control, "min-h-11", className)} {...props} />;
 }
 
+/** Native colour picker as a round swatch, the same shape as the other colour choices. */
+export function ColourInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return (
+    <input
+      type="color"
+      className={cx(
+        "h-11 w-11 cursor-pointer appearance-none rounded-full border border-line-input bg-surface p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "[&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export function Textarea({ className, rows = 4, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea rows={rows} className={cx(control, "min-h-24 !rounded-[var(--ds-radius-textarea)] py-2.5 leading-relaxed", className)} {...props} />;
 }

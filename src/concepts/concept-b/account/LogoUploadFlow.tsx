@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Alert, Button, Checkbox, Dialog, Field, Icon, QuantityStepper, Radio, Spinner, TextInput, Toggle, cx, describedBy, type IconName } from "@/design-system";
+import { Alert, Button, Checkbox, ColourInput, Dialog, Field, Icon, QuantityStepper, Radio, Spinner, TextInput, Toggle, cx, describedBy, type IconName } from "@/design-system";
 import type { LinkedAccount } from "@/lib/auth/adapter";
 import { printColours } from "@/lib/cart/motifs";
 import { colourName, detectPalette, fromHex, loadImageData, processable, recolour, removeBackground, removeWhite, suggestCount, toDataUrl, toHex, type RGB } from "@/lib/logo/imageOps";
@@ -326,11 +326,9 @@ export function LogoUploadFlow({ file, accounts, onSave, onClose }: { file: File
                   <div className="flex items-end gap-3">
                     <label className="grid gap-1.5">
                       <span className="text-label text-fg">Picker</span>
-                      <input
-                        type="color"
+                      <ColourInput
                         value={(hexDraft.length === 7 && fromHex(hexDraft) ? hexDraft : toHex(mapping[active] ?? palette[active] ?? [0, 0, 0])).toLowerCase()}
                         onChange={(e) => setTarget(fromHex(e.target.value)!)}
-                        className="h-11 w-14 cursor-pointer rounded-input border border-line-input bg-surface p-1"
                       />
                     </label>
                     <Field id="logo-hex" label="Hex code" error={hexError} className="min-w-0 flex-1">

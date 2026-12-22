@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Field, SwatchGroup, TextInput, describedBy } from "@/design-system";
+import { ColourInput, Field, SwatchGroup, TextInput, describedBy } from "@/design-system";
 import { logoPrintColours, printColours } from "@/lib/cart/motifs";
 import { fromHex, toHex } from "@/lib/logo/imageOps";
 import type { PrintColourId } from "@/lib/cart/types";
@@ -30,8 +30,7 @@ export function LogoPrintColour({ colour, custom, onColour, onCustom }: { colour
         <div className="flex items-start gap-3">
           <label className="grid gap-1.5">
             <span className="text-label text-fg">Picker</span>
-            <input
-              type="color"
+            <ColourInput
               value={custom.toLowerCase()}
               onChange={(e) => {
                 const next = e.target.value.toUpperCase();
@@ -39,7 +38,6 @@ export function LogoPrintColour({ colour, custom, onColour, onCustom }: { colour
                 setError(undefined);
                 onCustom(next);
               }}
-              className="h-11 w-14 cursor-pointer rounded-input border border-line-input bg-surface p-1"
             />
           </label>
           <Field id="logo-print-hex" label="Hex code" error={error} className="min-w-0 flex-1">

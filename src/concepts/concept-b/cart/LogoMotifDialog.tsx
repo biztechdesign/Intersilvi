@@ -181,7 +181,7 @@ function UploadTab({ draft, onFile, onSave }: { draft: Draft | null; onFile: (fi
   const [error, setError] = useState<string>();
   const pending = draft?.source === "upload";
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <FileUpload
         label="Upload your logo"
         accept={uploadRules.accept}

@@ -103,34 +103,37 @@ export function FileUpload({ id, label, accept, help, maxSizeMb = 10, onFile }: 
   }
 
   return (
-    <div className="group/upload grid gap-1.5">
+    <div className="group/upload grid grid-cols-1 gap-1.5">
       <span id={`${inputId}-label`} className="text-label text-fg">
         {label}
       </span>
       {file ? (
-        <div className="flex items-center gap-3 rounded-md border border-line bg-surface-alt p-3">
+        /* A long file name is shortened, never stretching the row; when space is short the actions move under it. */
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface-alt p-3">
           <span className="grid h-10 w-10 flex-none place-items-center rounded-sm bg-surface-soft text-fg">
             <Icon name="image" size={20} />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-body-sm font-semibold text-fg">{file.name}</span>
+          <span className="min-w-[9rem] flex-1">
+            <span title={file.name} className="block truncate text-body-sm font-semibold text-fg">{file.name}</span>
             <span className="ds-numeric block text-caption text-fg-muted">{(file.size / 1024).toFixed(0)} KB</span>
           </span>
-          <label htmlFor={inputId} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-body-sm font-semibold text-fg-link hover:bg-surface-soft group-has-[input:focus-visible]/upload:outline group-has-[input:focus-visible]/upload:outline-2 group-has-[input:focus-visible]/upload:outline-focus">
-            <Icon name="rotate" size={16} />
-            Replace
-          </label>
-          <button
-            type="button"
-            onClick={() => {
-              pick(null);
-              if (ref.current) ref.current.value = "";
-            }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 text-body-sm font-semibold text-status-error hover:bg-status-error-surface"
-          >
-            <Icon name="trash" size={16} />
-            Remove
-          </button>
+          <span className="ml-auto flex flex-none gap-3">
+            <label htmlFor={inputId} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-sm px-2 text-body-sm font-semibold text-fg-link hover:bg-surface-soft group-has-[input:focus-visible]/upload:outline group-has-[input:focus-visible]/upload:outline-2 group-has-[input:focus-visible]/upload:outline-focus">
+              <Icon name="rotate" size={16} />
+              Replace
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                pick(null);
+                if (ref.current) ref.current.value = "";
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm px-2 text-body-sm font-semibold text-status-error hover:bg-status-error-surface"
+            >
+              <Icon name="trash" size={16} />
+              Remove
+            </button>
+          </span>
         </div>
       ) : (
         <label
