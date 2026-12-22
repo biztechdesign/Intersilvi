@@ -20,5 +20,4 @@ export const horseRosettesDescription = `
 </ul>
 <h3>Want your own design?</h3>
 <p>If you need other colours, sizes or texts, you can <a href="/design-your-own">design your own rosette</a>. See all ribbon colours in our <a href="/colour-chart">colour chart</a>, or <a href="/contact-us">contact us</a> if you need help with your order.</p>
-<p><em>Sample text: to be replaced with the category description from Magento.</em></p>
 `;
