@@ -111,7 +111,7 @@ export function ListingCard({ product, onAdded }: { product: ListingProduct; onA
           </div>
         ) : null}
         <div className="mt-auto pt-3">
-          <Price price={product.price} from={false} className="[&>span]:!text-[1.0625rem] [&>span]:!font-bold [&>span]:!leading-tight" />
+          <Price price={product.price} from={product.priceFrom} className="[&>span:last-child]:!text-[1.0625rem] [&>span:last-child]:!font-bold [&>span:last-child]:!leading-tight" />
           <p className="mt-0.5 text-caption text-fg-secondary">Excl. VAT</p>
           {product.kind === "custom" ? (
             <ButtonLink href={product.href} variant="outline" size="md" block className="relative z-[2] mt-4 !px-3 !text-[0.8125rem] !font-semibold sm:!px-4 sm:!text-sm">

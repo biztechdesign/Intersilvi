@@ -107,6 +107,7 @@ horseProducts.push({
   diameterCm: 18,
   lengthCm: 42,
   price: { amount: 68, currency: "SEK" },
+  priceFrom: true,
   designs: designs(2, 4, "1st"),
   kind: "custom",
   requiredOptions: [],

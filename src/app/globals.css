@@ -161,6 +161,47 @@
     outline-offset: 3px;
   }
 
+  /* Text written in the CMS (category descriptions): styles the plain HTML an editor produces. */
+  .ds-richtext {
+    @apply text-body text-fg-secondary;
+  }
+  .ds-richtext > :first-child {
+    margin-top: 0;
+  }
+  .ds-richtext > :last-child {
+    margin-bottom: 0;
+  }
+  .ds-richtext h2 {
+    @apply mb-3 mt-8 text-h3 text-fg;
+  }
+  .ds-richtext h3 {
+    @apply mb-2 mt-6 text-h5 text-fg;
+  }
+  .ds-richtext :is(h4, h5, h6) {
+    @apply mb-1.5 mt-5 text-h6 text-fg;
+  }
+  .ds-richtext :is(p, ul, ol) {
+    @apply mb-4;
+  }
+  .ds-richtext ul {
+    @apply list-disc pl-6;
+  }
+  .ds-richtext ol {
+    @apply list-decimal pl-6;
+  }
+  .ds-richtext li {
+    @apply mb-1.5 pl-1;
+  }
+  .ds-richtext li::marker {
+    @apply text-fg-muted;
+  }
+  .ds-richtext a {
+    @apply font-semibold text-fg-link underline hover:text-fg;
+  }
+  .ds-richtext strong {
+    @apply font-bold text-fg;
+  }
+
   /* Prices and quantities: tabular, lining figures so columns align. */
   .ds-numeric {
     font-variant-numeric: tabular-nums lining-nums;

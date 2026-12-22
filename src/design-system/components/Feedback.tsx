@@ -64,6 +64,8 @@ export function Alert({ tone = "info", title, children, action, className }: Ale
 export interface StateMessageProps {
   icon?: IconName;
   title: string;
+  /** "h1" when this message is the whole page, so the page still has its one H1. */
+  titleAs?: "p" | "h1";
   body?: ReactNode;
   action?: ReactNode;
   tone?: "neutral" | "error";
@@ -71,13 +73,13 @@ export interface StateMessageProps {
 }
 
 /** Empty state (no results, empty cart) or error state (failed load). Always says what happened and what to do next. */
-export function StateMessage({ icon = "search", title, body, action, tone = "neutral", className }: StateMessageProps) {
+export function StateMessage({ icon = "search", title, titleAs: Title = "p", body, action, tone = "neutral", className }: StateMessageProps) {
   return (
     <div role={tone === "error" ? "alert" : undefined} className={cx("flex flex-col items-center rounded-lg border border-dashed border-line-strong bg-surface-alt px-6 py-12 text-center", className)}>
       <span className={cx("grid h-12 w-12 place-items-center rounded-full", tone === "error" ? "bg-status-error-surface text-status-error" : "bg-surface-soft text-fg")}>
         <Icon name={tone === "error" ? "x-circle" : icon} size={22} />
       </span>
-      <p className="mt-4 text-h5 text-fg">{title}</p>
+      <Title className="mt-4 text-h5 text-fg">{title}</Title>
       {body ? <div className="mt-2 max-w-narrow text-body-sm text-fg-secondary">{body}</div> : null}
       {action ? <div className="mt-6">{action}</div> : null}
     </div>

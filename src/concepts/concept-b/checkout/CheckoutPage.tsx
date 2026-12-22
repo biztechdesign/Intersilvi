@@ -512,7 +512,7 @@ export function CheckoutPage() {
     return (
       <div className="ds-container grid gap-6 py-6 lg:py-8">
         <Breadcrumbs items={crumbs} />
-        <Skeleton className="h-12 w-72" />
+        <h1 className="text-h1">Checkout</h1>
         <div className="grid gap-6 lg:grid-cols-12">
           <Skeleton className="h-96 w-full rounded-lg lg:col-span-7" />
           <Skeleton className="h-96 w-full rounded-lg lg:col-span-5" />
@@ -527,6 +527,7 @@ export function CheckoutPage() {
         <StateMessage
           icon="bag"
           title="Your cart is empty"
+          titleAs="h1"
           body="Add something to your cart before checking out."
           action={
             <ButtonLink href={`${BASE}/horse-rosettes`} variant="primary">

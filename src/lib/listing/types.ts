@@ -43,6 +43,8 @@ export interface ListingProduct {
   lengthCm: number;
   /** Price excluding VAT. Same for every design of the product. */
   price: Money;
+  /** True when `price` is the lowest price (designer products, or options that change the price): shown as "From". */
+  priceFrom?: boolean;
   designs: ProductDesign[];
   /**
    * "stock": a ready-made product (primary action: Add to cart). "custom": a custom rosette model (primary action:

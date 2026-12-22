@@ -35,6 +35,7 @@ export function ConfirmationView() {
         <StateMessage
           icon="info"
           title="There is no order to show"
+          titleAs="h1"
           body="No order has been placed in this session. Ordering is not connected in this prototype."
           action={
             <ButtonLink href={`${BASE}/cart`} variant="primary">

@@ -4,6 +4,8 @@ import { ButtonLink, Skeleton } from "@/design-system";
 import { media } from "@/content/media";
 import { Eyebrow } from "@/concepts/concept-b/components/Eyebrow";
 import { Photo } from "@/concepts/concept-b/components/Photo";
+import { horseRosettesDescription } from "@/content/categoryDescriptions";
+import { CategoryDescription } from "@/concepts/concept-b/listing/CategoryDescription";
 import { HorseListing } from "@/concepts/concept-b/listing/HorseListing";
 import { ListingBanner } from "@/concepts/concept-b/listing/ListingBanner";
 import { BASE } from "@/concepts/concept-b/base";
@@ -20,6 +22,8 @@ export default function HorseRosettesPage() {
           <HorseListing />
         </Suspense>
       </div>
+
+      <CategoryDescription html={horseRosettesDescription} label="About horse rosettes" />
 
       {/* Custom-rosette cross-sell: navy panel, the workshop photo fading in from the right. */}
       <section aria-labelledby="custom-cta-title" className="ds-inverse relative isolate mt-14 overflow-hidden rounded-lg bg-surface-inverse text-fg-inverse">

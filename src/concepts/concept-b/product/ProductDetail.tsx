@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Alert, Breadcrumbs, Button, ButtonLink, Icon, Price, QuantityStepper, Skeleton, StateMessage, StockStatus, useToast } from "@/design-system";
 import { cartAdapter } from "@/lib/cart/adapter";
 import type { CartLine } from "@/lib/cart/types";
 import type { RosetteArtSpec } from "@/lib/commerce/types";
 import { formatMoney } from "@/lib/format";
 import { lineTotal } from "@/lib/cart/totals";
-import { applyPreviewState, parsePreviewState } from "@/lib/product/preview";
+import { applyPreviewState, parsePreviewState, type PreviewState } from "@/lib/product/preview";
 import { productRepository } from "@/lib/product/repository";
 import type { CentreColour, ProductPage, ProductVariant, StockProductDetail } from "@/lib/product/types";
 import { BASE, HOME } from "../base";
@@ -20,7 +19,7 @@ import { RelatedProducts } from "./RelatedProducts";
 
 const LISTING = `${BASE}/horse-rosettes`;
 
-export function ProductDetailSkeleton() {
+function ProductDetailSkeleton() {
   return (
     <div role="status" aria-label="Loading product" className="grid gap-6">
       <Skeleton className="h-5 w-72 max-w-full" />
@@ -50,17 +49,23 @@ function artFor(product: StockProductDetail, variant?: ProductVariant, centre?: 
 type AddState = { status: "idle" } | { status: "pending" } | { status: "added"; summary: string } | { status: "failed"; message: string };
 
 /**
- * Stock horse rosette detail page. Loads through the ProductRepository, keeps the choice (variant, centre disc,
+ * Stock horse rosette detail page. The server passes the product as `initial`, so its content is in the HTML; the
+ * ProductRepository loads it again for a retry or a review state. The page keeps the choice (variant, centre disc,
  * quantity) in local state and adds it as ONE cart line through the existing cart adapter. The line id is derived from
  * the configuration, so the same choice adds to its line and any other choice becomes a new line. The logo/motif and
  * its print colour are chosen later, in the cart.
  */
-export function ProductDetail({ slug }: { slug: string }) {
-  const search = useSearchParams();
-  const preview = parsePreviewState(search.get("state"));
-  const designParam = search.get("design");
+export function ProductDetail({ slug, initial }: { slug: string; initial: ProductPage }) {
+  /* ?design= and ?state= are read after mount (not with useSearchParams), so the static HTML holds the whole page once. */
+  const [preview, setPreview] = useState<PreviewState>();
+  const [designParam, setDesignParam] = useState<string | null>(null);
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    setPreview(parsePreviewState(search.get("state")));
+    setDesignParam(search.get("design"));
+  }, []);
 
-  const [page, setPage] = useState<ProductPage | null | undefined>(undefined);
+  const [page, setPage] = useState<ProductPage | null | undefined>(initial);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
@@ -72,13 +77,16 @@ export function ProductDetail({ slug }: { slug: string }) {
     }
     productRepository.getHorseRosette(slug).then((p) => setPage(p ? applyPreviewState(p, preview) : null), () => setFailed(true));
   }, [slug, preview]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (preview) load();
+  }, [load, preview]);
 
   if (failed)
     return (
       <StateMessage
         tone="error"
         title="We couldn't load this rosette"
+        titleAs="h1"
         body="Check your connection and try again."
         action={
           <Button variant="primary" onClick={() => load()}>
@@ -93,11 +101,12 @@ export function ProductDetail({ slug }: { slug: string }) {
       <StateMessage
         icon="search"
         title="We couldn't find this rosette"
+        titleAs="h1"
         body="It may have been renamed or removed from the range."
         action={<ButtonLink href={LISTING} variant="primary">Browse horse rosettes</ButtonLink>}
       />
     );
-  return <ProductView key={page.product.id} page={page} designParam={designParam} failAdd={preview === "add-fails"} />;
+  return <ProductView key={`${page.product.id}-${designParam ?? ""}`} page={page} designParam={designParam} failAdd={preview === "add-fails"} />;
 }
 
 function ProductView({ page, designParam, failAdd }: { page: ProductPage; designParam: string | null; failAdd: boolean }) {

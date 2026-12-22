@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { horseProductDetails } from "@/lib/product/mock";
-import { ProductDetail, ProductDetailSkeleton } from "@/concepts/concept-b/product/ProductDetail";
+import { notFound } from "next/navigation";
+import { horseProductDetails, relatedFor } from "@/lib/product/mock";
+import { ProductDetail } from "@/concepts/concept-b/product/ProductDetail";
 
 export const dynamicParams = false;
 export const generateStaticParams = () => horseProductDetails.map((p) => ({ slug: p.slug }));
@@ -17,11 +17,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function HorseRosettePage({ params }: Props) {
   const { slug } = await params;
+  const product = horseProductDetails.find((p) => p.slug === slug);
+  if (!product) notFound();
+  const page = { product, related: relatedFor(product) };
   return (
     <div className="ds-container py-6 lg:py-8">
-      <Suspense fallback={<ProductDetailSkeleton />}>
-        <ProductDetail slug={slug} />
-      </Suspense>
+      <ProductDetail key={slug} slug={slug} initial={page} />
     </div>
   );
 }

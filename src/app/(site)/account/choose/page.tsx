@@ -7,6 +7,7 @@ export const metadata: Metadata = { title: "Choose an account" };
 export default function ChooseAccountPage() {
   return (
     <div className="ds-container grid min-h-[50vh] content-start py-10 lg:py-14">
+      <h1 className="sr-only">Choose an account</h1>
       <ChooseAccountClient />
     </div>
   );
