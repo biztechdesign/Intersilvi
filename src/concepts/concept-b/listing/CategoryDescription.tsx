@@ -36,7 +36,7 @@ export function CategoryDescription({ html, label }: { html: string; label: stri
         id={id}
         /* Tabbing to a link in the hidden part opens the text, so focus is never out of sight. */
         onFocus={() => overflows && setOpen(true)}
-        className={cx("ds-richtext max-w-reading", !open && "max-h-44 overflow-hidden", !open && overflows && "[mask-image:linear-gradient(to_bottom,#000_55%,transparent)]")}
+        className={cx("ds-richtext", !open && "max-h-44 overflow-hidden", !open && overflows && "[mask-image:linear-gradient(to_bottom,#000_55%,transparent)]")}
         dangerouslySetInnerHTML={{ __html: prepare(html) }}
       />
       {overflows ? (

@@ -1,3 +1,5 @@
+import { headerNav } from "@/concepts/concept-b/headerNav";
+import { primaryNav } from "@/content/site";
 import { horseProducts } from "@/lib/listing/mock";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +27,8 @@ export function stubSlugs(): { slug: string[] }[] {
     /* Literal site-root links in content and mock data, e.g. href: "/faq". */
     if (/[\\/](content|lib)[\\/]/.test(file)) for (const m of text.matchAll(/href: ["`]\/([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*)["`]/g)) found.add(m[1]!);
   }
+  /* Header menu links built by a helper (Norwegian, Finnish, Accessories), which the scan above cannot see. */
+  for (const g of headerNav(primaryNav, "")) for (const c of g.columns) for (const l of c.links) if (/^\/(?!concept-)[a-z0-9]/.test(l.href)) found.add(l.href.slice(1));
   /* Linked from the auth forms through AUTH_ROUTES. */
   found.add("account/forgot-password");
   /* Routes with their own page. */

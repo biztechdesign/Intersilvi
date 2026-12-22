@@ -88,7 +88,7 @@ const menus = (base: string): Record<string, Columns> => {
           { label: "Excellent", href: fi("excellent") },
           { label: "Nordic", href: fi("nordic") },
           { label: "Paras", href: fi("paras") },
-          { label: "Valio", href: fi("fi") },
+          { label: "Valio", href: fi("valio") },
         ],
       },
     ],
